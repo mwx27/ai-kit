@@ -176,9 +176,13 @@ again. Without git the gate knows nothing about the tree and does not block.
   (`node "$HONEST_DOCS_SCRIPTS/docs-check.mjs"`) runs it a second time, which costs time and
   nothing else — and blocks on every problem in the repo, which the gate itself does not.
 - Exit 0 passes; any other exit code fails, unless the guard says it could not check (`GUARD_ERROR`,
-  below). A guard or docs-check that cannot start, or is killed past its timeout (150 s for the
-  guard, 20 s for docs-check), blocks nothing: the stop goes through with a `systemMessage` or a
-  logged `error`.
+  below). A docs-check that cannot start, is killed past 20 s, exits non-zero or prints what the
+  gate cannot read blocks nothing: the stop goes through with a `systemMessage` that the gate
+  checked nothing. A guard that cannot start, or is killed past 150 s, lets it through too, the
+  files unverified, and the `systemMessage` gives the reason. After 2 such stops with no exit
+  status from the guard between them, the guard is off for the rest of the session, a `/clear` or a
+  `--resume` included (both keep the session id); each later stop says so, unless it blocks on docs
+  first or its changes are only deletions, which leave the guard nothing to check.
 - A line `GUARD_FAIL check=<name>` in the output names the failed check; without one it is `guard`.
 - A guard that could not check — a simulator that is not running, a service that is down — exits
   non-zero and prints `GUARD_ERROR reason=<text>`. The gate lets the stop through, does not record

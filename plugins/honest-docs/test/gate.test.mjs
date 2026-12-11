@@ -15,6 +15,7 @@ const GATE_LOG = `.claude/honest-docs-state/logs/guard-gate-${SESSION}.log`;
 /** Records every call to GUARD_RECORD, prints GUARD_OUTPUT, exits GUARD_EXIT. */
 const GUARD = `import { appendFileSync } from 'node:fs';
 appendFileSync(process.env.GUARD_RECORD, JSON.stringify({ args: process.argv.slice(2), scripts: process.env.HONEST_DOCS_SCRIPTS, cwd: process.cwd() }) + '\\n');
+if (process.env.GUARD_KILL === '1') process.kill(process.pid, 'SIGKILL');
 process.stdout.write(process.env.GUARD_OUTPUT ?? '');
 process.exit(Number(process.env.GUARD_EXIT ?? 0));
 `;
@@ -526,8 +527,70 @@ test('a guard that cannot be started lets the stop through', (t) => {
   p.write('src/a.ts', 'export const a = 2;\n');
   const run = p.stop();
   assert.equal(run.status, 0);
-  assert.equal(run.stdout, '');
+  assert.match(run.message, / - the guard could not run \(ENOENT\): 1 file unverified, checked again at the next stop\.$/);
   assert.match(p.gateLog()[0], / {2}ran {2}changed=1 checked=1 {2}ms=\d+ {2}error {2}ENOENT$/);
+});
+
+test('a guard killed before it answers lets the stop through, and the user is told', { skip: process.platform === 'win32' && 'process.kill exits with a code on Windows' }, (t) => {
+  const p = project(t);
+  p.write('src/a.ts', 'export const a = 2;\n');
+  const run = p.stop({ env: { GUARD_KILL: '1' } });
+  assert.equal(run.status, 0);
+  assert.match(run.message, /the guard could not run \(killed\)/);
+  assert.match(p.gateLog()[0], / {2}error {2}killed$/);
+});
+
+const MISSING_GUARD = { guard: { command: ['/nonexistent/guard'] } };
+
+test('a guard that could not run at 2 stops with no exit status between is off for the rest of the session', (t) => {
+  const p = project(t, { config: MISSING_GUARD });
+  p.write('src/a.ts', 'export const a = 2;\n');
+  const first = p.stop();
+  assert.equal(first.status, 0);
+  assert.match(first.message, /could not run \(ENOENT\): 1 file unverified, checked again at the next stop\.$/);
+  assert.equal(p.state().guardErrors, 1);
+
+  const second = p.stop();
+  assert.equal(second.status, 0);
+  assert.match(second.message, /could not run \(ENOENT\) again, so it is off for the rest of this session: 1 file unverified\.$/);
+
+  const third = p.stop();
+  assert.equal(third.status, 0);
+  assert.match(third.message, /^docs-check: 1 file, \d+\.\ds - the guard is off for this session after 2 stops it could not run at: 1 file unverified\. A new session runs it again\.$/);
+  assert.match(p.gateLog()[2], / {2}unchecked {2}guard-off$/);
+  assert.equal('src/a.ts' in p.state().verified, false);
+});
+
+test('a guard that returns an exit status resets the count of stops it could not run at', (t) => {
+  const p = project(t, { config: MISSING_GUARD });
+  p.write('src/a.ts', 'export const a = 2;\n');
+  p.stop();
+  assert.equal(p.state().guardErrors, 1);
+
+  p.editor('.claude/honest-docs.json', JSON.stringify({ guard: { command: ['node', p.guard] } }));
+  assert.equal(p.stop().status, 0);
+  assert.equal(p.calls().length, 1);
+  assert.equal(p.state().guardErrors, undefined);
+
+  p.editor('.claude/honest-docs.json', JSON.stringify(MISSING_GUARD));
+  p.write('src/a.ts', 'export const a = 3;\n'); // verified at the pass above: a new edit, or nothing runs
+  const run = p.stop();
+  assert.match(run.message, /could not run \(ENOENT\)/);
+  assert.doesNotMatch(run.message, /off/);
+});
+
+test('with the guard off, a link the session breaks still blocks', (t) => {
+  const p = project(t, { config: MISSING_GUARD, files: { '_docs/doc.md': GOOD_DOC } });
+  p.write('src/a.ts', 'export const a = 2;\n');
+  p.stop();
+  p.stop();
+  assert.equal(p.state().guardErrors, 2);
+
+  p.write('_docs/doc.md', BROKEN_DOC);
+  const run = p.stop();
+  assert.equal(run.status, 2);
+  assert.match(run.stderr, /^Guard gate: docs failed on 2 changed file\(s\)\./);
+  assert.equal(p.state().failure.check, 'docs');
 });
 
 test('outside a git repo the gate passes in silence', (t) => {
