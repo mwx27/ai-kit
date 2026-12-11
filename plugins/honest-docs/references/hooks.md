@@ -157,6 +157,11 @@ it; a file that merely stopped matching is not seen.
   the first Stop takes one from the current problems and does not block on the docs.
 - A start set taken by another version of the copy (`/honest-docs:update` mid-session): the Stop
   takes a new one, since a stricter check is not the session making things worse.
+- Either way the start set holds what is there at that Stop, any problem the session already made
+  included, and none of them blocks for the rest of the session; the `systemMessage` says so, with
+  their count, when there are any. A SessionStart that fires again in the same session (resume,
+  `/clear`, compaction) after one whose docs-check failed takes the start set the same way when no
+  Stop has taken it yet, and tells only the model the count.
 
 docs-check runs on the whole docs tree, since a code change can break a doc. A blocking docs problem
 stops the gate there, as check `docs`, and the guard does not run. Without `guard.command`,
