@@ -31,6 +31,12 @@
 // `GUARD_FAIL` line in the same output wins: that is a failure and blocks. A non-zero exit with
 // neither line is a failure too.
 //
+// A guard that cannot start, or is killed past its timeout, is treated the same way, and counted in
+// `guardErrors`. After GUARD_ERROR_LIMIT such stops with no exit status from the guard between them
+// the guard is off for the rest of the session: a later stop with a file left for the guard runs
+// docs-check alone, leaves the files unverified and says so. A guard that returns an exit status
+// resets the count.
+//
 // It also writes to the tree, and only to docs: before the checks run, each attributed doc it is
 // about to check that carries a Last Updated line gets it restamped (core/last-updated.mjs).
 //
@@ -50,8 +56,9 @@
 // an estimate. `changed` counts the attributed paths. `ran` means docs-check was started. A pass
 // that ran no guard — none configured, or no attributed file left on disk — carries the reason
 // `docs-check-only`, and a stop that took the start set `start-set-at-stop` or `start-set-renewed`;
-// `unchecked` carries the guard's GUARD_ERROR reason, and `error` means a step could not be run at
-// all. The same outcome goes to the shared event log (core/log.mjs).
+// `unchecked` carries the guard's GUARD_ERROR reason, or `guard-off` once the guard is off for the
+// session, and `error` means a step could not be run at all. The same outcome goes to the shared
+// event log (core/log.mjs).
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
@@ -69,6 +76,8 @@ import { installedVersion } from './version.mjs';
 
 /** Identical failures tolerated before the gate concedes and lets the stop through. */
 const MAX_REPEATS = 3;
+/** Stops at which the guard could not run, with no exit status between, before it is off for the rest of the session. */
+const GUARD_ERROR_LIMIT = 2;
 // docs-check and the guard run one after the other, so the two together must fit the Stop hook's
 // timeout (180 s in core/settings-merge.mjs), or Claude Code kills the gate before it can answer.
 const DOCS_CHECK_TIMEOUT_MS = 20_000;
@@ -303,6 +312,18 @@ export function gate(input) {
       if (caused.length > 0) return block('docs', problemLines(caused), ranMessage());
     }
 
+    const guardOff = (state.guardErrors ?? 0) >= GUARD_ERROR_LIMIT;
+    if (hasGuard && present.length > 0 && guardOff) {
+      audit('ran', changed, files.length, 'unchecked', withNotes('guard-off'));
+      return {
+        stdout: JSON.stringify({
+          systemMessage:
+            `${ranMessage()} - the guard is off for this session after ${GUARD_ERROR_LIMIT} stops it could not run at: ` +
+            `${files.length} ${plural(files.length)} unverified. A new session runs it again.`,
+        }),
+        exitCode: 0,
+      };
+    }
     // A turn that only deleted files leaves the guard nothing to check: `--changed` with no file
     // would be the guard's whole project, or its usage error.
     const runGuard = hasGuard && present.length > 0;
@@ -317,9 +338,27 @@ export function gate(input) {
       });
 
       if (run.error || run.status === null) {
-        audit('ran', changed, files.length, 'error', withNotes(run.error?.code ?? 'killed'));
-        return { exitCode: 0 }; // A gate that cannot run must not be a gate that blocks.
+        // A gate that cannot run must not be a gate that blocks. Only the count is written: nothing
+        // enters `verified`, and the failure count stays as it was.
+        const reason = run.error?.code ?? 'killed';
+        const guardErrors = (state.guardErrors ?? 0) + 1;
+        store.write({ ...state, guardErrors });
+        audit('ran', changed, files.length, 'error', withNotes(reason));
+        const unverified = `${files.length} ${plural(files.length)} unverified`;
+        return {
+          stdout: JSON.stringify({
+            systemMessage:
+              guardErrors >= GUARD_ERROR_LIMIT
+                ? `${ranMessage()} - the guard could not run (${reason}) again, ` +
+                  `so it is off for the rest of this session: ${unverified}.`
+                : `${ranMessage()} - the guard could not run (${reason}): ${unverified}, checked again at the next stop.`,
+          }),
+          exitCode: 0,
+        };
       }
+      // The guard ran and answered: the run of stops it could not run at is over.
+      const hadGuardErrors = state.guardErrors !== undefined;
+      delete state.guardErrors;
       if (run.status !== 0) {
         const output = `${run.stdout ?? ''}${run.stderr ?? ''}`;
         const reason = guardError(output);
@@ -327,6 +366,7 @@ export function gate(input) {
           // Not a verdict on the files: nothing enters `verified` or the repeat count, and the stop
           // goes through. The user is told; the agent is not, so it does not set about fixing the
           // environment.
+          if (hadGuardErrors) store.write(state);
           audit('ran', changed, files.length, 'unchecked', withNotes(reason));
           return {
             stdout: JSON.stringify({

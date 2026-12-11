@@ -14,6 +14,7 @@
 //     "verified": { "<path>": "<blob sha>" | null }, // passed the checks in exactly this content; null = as deleted
 //     "gaveUp":   { "<path>": "<blob sha>" | null }, // the gate conceded on exactly this content
 //     "failure":  { "fingerprint": "<sha>", "repeats": 2, "check": "<name>" }, // the run of identical failures so far
+//     "guardErrors": 1, // stops in a row at which the guard could not run; at 2 it is off for the session
 //     "docReminders": { "<doc>": "reminded" | "edited" }, // docs the covers reminder leaves alone from now on
 //     "problemNotes": { "<doc>": <count> } // docs whose problems from before the session were named once
 //   }
