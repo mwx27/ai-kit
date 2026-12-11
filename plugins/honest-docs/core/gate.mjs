@@ -18,7 +18,8 @@
 // did not cause are named to the user, not the agent. With no start set (the hooks arrived
 // mid-session) or one taken by another code version (an update during the session), the stop takes
 // a new one from the current problems and does not block on the docs: a stricter check is not the
-// session making things worse.
+// session making things worse. Any problem the session already made is among them, so the stop
+// tells the user how many it took.
 //
 // Guard contract: `<command…> --changed <files…>`, exit 0 on success. On failure it may print
 // `GUARD_FAIL check=<name>` to name the check (default `guard`). Its output for one failure must be
@@ -239,8 +240,9 @@ export function gate(input) {
     const checksStart = Date.now();
     const ran = [];
     let others = '';
+    let taken = '';
     const ranMessage = () =>
-      `${ran.join(', ')}: ${files.length} ${plural(files.length)}, ${((Date.now() - checksStart) / 1000).toFixed(1)}s${others}`;
+      `${ran.join(', ')}: ${files.length} ${plural(files.length)}, ${((Date.now() - checksStart) / 1000).toFixed(1)}s${others}${taken}`;
     const notes = [];
     const withNotes = (reason) => [reason, ...notes].filter(Boolean).join(' ');
 
@@ -302,6 +304,12 @@ export function gate(input) {
     if (startSet === null || startSet.version !== pluginVersion()) {
       writeStartSet(dir, { version: pluginVersion(), takenBy: 'stop', problems: countByKey(docs.problems) });
       notes.push(startSet === null ? 'start-set-at-stop' : 'start-set-renewed');
+      // For the user: what this session broke before the stop is in the start set now, and will not block.
+      const n = docs.problems.length;
+      if (n > 0)
+        taken =
+          ` - ${startSet === null ? 'no start set, taken' : `start set renewed for honest-docs ${pluginVersion()}`} at this stop: ` +
+          `its ${n} docs problem${n === 1 ? '' : 's'}, any this session made included, will not block (\`${docsCheckCommand()}\` lists them)`;
     } else {
       const fresh = newOccurrences(docs.problems, startSet.problems);
       const caused = fresh.filter((problem) => causedBy(problem, attributed));

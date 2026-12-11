@@ -824,6 +824,10 @@ test('no start set (hooks added mid-session): the first stop takes one and does 
   const first = p.stop();
   assert.equal(first.status, 0, first.stderr);
   assert.match(p.gateLog()[0], / {2}pass {2}docs-check-only start-set-at-stop$/);
+  assert.match(
+    first.message,
+    /^docs-check: 1 file, \d+\.\ds - no start set, taken at this stop: its 1 docs problem, any this session made included, will not block \(`node \.claude\/honest-docs\/scripts\/docs-check\.mjs` lists them\)$/
+  );
   const start = readJson(sessionPath(p.root, SESSION, 'start.json'));
   assert.equal(start.taken_by, 'stop');
   assert.deepEqual(start.problems, [{ check: 'links', file: '_docs/doc.md', message: 'no such file: gone.md', count: 1 }]);
@@ -844,6 +848,35 @@ test('a start set taken by another code version is renewed at the stop, which do
   const run = p.stop();
   assert.equal(run.status, 0, run.stderr);
   assert.match(p.gateLog()[0], / {2}pass {2}docs-check-only start-set-renewed$/);
-  assert.equal(readJson(file).version, JSON.parse(readFileSync(path.join(PLUGIN_ROOT, '.claude-plugin/plugin.json'), 'utf8')).version);
+  const version = JSON.parse(readFileSync(path.join(PLUGIN_ROOT, '.claude-plugin/plugin.json'), 'utf8')).version;
+  assert.equal(readJson(file).version, version);
   assert.equal(readJson(file).problems.length, 1);
+  assert.equal(
+    run.message.endsWith(
+      ` - start set renewed for honest-docs ${version} at this stop: its 1 docs problem, any this session made included, ` +
+        'will not block (`node .claude/honest-docs/scripts/docs-check.mjs` lists them)'
+    ),
+    true,
+    run.message
+  );
+});
+
+test('a guard failure at the stop that takes the start set tells the user what it took, not the agent', (t) => {
+  const p = project(t, { start: false, files: { '_docs/doc.md': BROKEN_DOC } });
+  p.write('src/a.ts', 'export const a = 2;\n');
+  const run = p.stop({ exit: 1, output: FAIL_OUTPUT });
+  assert.equal(run.status, 2);
+  assert.match(
+    run.message,
+    / - no start set, taken at this stop: its 1 docs problem, any this session made included, will not block \(`node \.claude\/honest-docs\/scripts\/docs-check\.mjs` lists them\)$/
+  );
+  assert.doesNotMatch(run.stderr, /start set/);
+});
+
+test('a start set taken at the stop with no problems adds nothing to the message', (t) => {
+  const p = project(t, { guard: null, start: false });
+  p.write('src/a.ts', 'export const a = 2;\n');
+  const run = p.stop();
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.message, /^docs-check: 1 file, \d+\.\ds$/);
 });
