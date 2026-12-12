@@ -2,8 +2,9 @@
 //
 //   { "ts", "event", "pluginVersion", "project", "pluginRoot", ...metadata }
 //
-// Metadata only — rule names, outcomes, counts, timings — never the content of a file or a prompt,
-// so the same record can later be sent elsewhere unchanged. `project` is the basename of the root.
+// Metadata only — rule names, outcomes, counts, timings, the repo-relative paths of docs — never the
+// content of a file or a prompt, so the same record can later be sent elsewhere unchanged. `project`
+// is the basename of the root.
 // `pluginVersion` is the version of the running code (core/version.mjs: the copy's manifest, or the
 // plugin's plugin.json); `pluginRoot` shows which copy of the code wrote the line.
 //

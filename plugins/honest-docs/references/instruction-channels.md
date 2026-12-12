@@ -35,8 +35,8 @@ The channels differ in _when_ they enter context, and every trap below follows f
   so a project skill that was never invoked shows as an absence there and nowhere else.
 - **The doc reminder** — pushed at the moment of a change, not pulled by a read: after an Edit,
   Write or Bash call that changed a file some doc lists in `covers:`, a `PostToolUse` hook names
-  that doc to the agent, once per doc per session ([`hooks.md`](hooks.md)). It carries the doc's
-  name, not its text — the doc itself arrives only when the agent opens it.
+  that doc to the agent, once, and again only after the doc is edited ([`hooks.md`](hooks.md)). It
+  carries the doc's name, not its text — the doc itself arrives only when the agent opens it.
 - **Compaction** — Claude Code re-reads up to five of the files the session read or edited, most
   recently modified first, and summarizes path-scoped rules away with the rest of the conversation
   _(documented)_. In the sessions watched in September 2026, rule files the session had read came
