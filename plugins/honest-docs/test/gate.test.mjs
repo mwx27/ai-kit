@@ -380,6 +380,25 @@ test('no guard.command: the third identical docs failure gives up and points at 
   assert.deepEqual(readJson(sessionPath(p.root, SESSION, 'start.json')).problems, []);
 });
 
+test('no guard.command: a given-up doc does not block a later stop that changes another file, until it is edited again', (t) => {
+  const p = project(t, { guard: null, files: { '_docs/doc.md': GOOD_DOC } });
+  p.write('_docs/doc.md', BROKEN_DOC);
+  assert.equal(p.stop().status, 2);
+  assert.equal(p.stop().status, 2);
+  assert.equal(p.stop().status, 0);
+
+  p.write('src/a.ts', 'export const a = 2;\n');
+  const later = p.stop();
+  assert.equal(later.status, 0, later.stderr);
+  assert.equal(later.stderr, '');
+  assert.doesNotMatch(later.message ?? '', /not from this session/);
+
+  p.write('_docs/doc.md', `${BROKEN_DOC}More.\n`);
+  const edited = p.stop();
+  assert.equal(edited.status, 2);
+  assert.match(edited.stderr, /_docs\/doc\.md:5 {2}no such file: gone\.md/);
+});
+
 test('no guard.command: clean docs pass, the doc is stamped and verified', (t) => {
   const p = project(t, { guard: null, config: { timeZone: 'Europe/Warsaw' }, files: { '_docs/doc.md': LAST_UPDATED_DOC } });
   const doc = path.join(p.root, '_docs/doc.md');
