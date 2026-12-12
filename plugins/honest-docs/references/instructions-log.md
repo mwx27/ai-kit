@@ -34,10 +34,12 @@ Claude Code documentation states. `cat` on a `SKILL.md` logs nothing because Bas
 matcher. Claude Code re-injects invoked skills after compaction _(documented)_, but the hooks documentation
 has no event for it, so the log cannot see it.
 
-Every path in the log is repo-relative POSIX (`/`) on every OS, which on macOS and Linux leaves the
-load format as it always was; a write or skill-read path outside the repo is dropped, and so is
-anything under `node_modules/` or `.git/` at any depth, or under `stateDir` and `logDir` — the
-folders docs-check never walks.
+Every path in the log is written with `/` on every OS, which on macOS and Linux leaves the load
+format as it always was. A write or skill-read path is repo-relative: one outside the repo is
+dropped, and so is anything under `node_modules/` or `.git/` at any depth, or under `stateDir` and
+`logDir` — the folders docs-check never walks. A load line is not filtered: its instruction file
+and trigger are written relative to the repo root wherever they are, so one outside the repo
+starts with `../`, and on Windows one on another drive keeps its absolute path.
 
 The log is raw and append-only — no deduplication, no aggregation. Counting unique files, or
 reloads after a compaction, is the reporting step's job, and it needs every line to do it.
@@ -77,8 +79,10 @@ Stop gate attributes Bash calls by their effect on the tree ([`hooks.md`](hooks.
 
 **It records writes from its own `PostToolUse` entry, into its own log.** It needs the _sequence_ of
 individual writes, which git cannot answer at all; a record keeping one timestamp per path,
-overwritten on every rewrite, loses the one moment being measured — the first write. It writes nothing to the
-shared event log ([`hooks.md`](hooks.md#event-log)): the measurement has its own.
+overwritten on every rewrite, loses the one moment being measured — the first write. Its lines go
+only to its own log; the shared event log ([`hooks.md`](hooks.md#event-log)) gets one event from
+it, `instructions-log` with `reason: "config-error"`, when `.claude/honest-docs.json` cannot be
+read, whether or not the log is on, since the switch is in that file.
 
 The hook prints nothing, so the log file is its only output. Anything the hook throws is
 swallowed (`.claude/honest-docs/hooks/io.mjs`): a diagnostic that breaks the session it measures is worse
