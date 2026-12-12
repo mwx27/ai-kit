@@ -318,7 +318,11 @@ export function gate(input) {
       // For the user: the agent is not told, so it does not set about fixing another session's work.
       if (elsewhere > 0)
         others = ` - ${elsewhere} new docs problem${elsewhere === 1 ? '' : 's'} not from this session (\`${docsCheckCommand()}\` lists them)`;
-      if (caused.length > 0) return block('docs', problemLines(caused), ranMessage());
+      // A file given up at its current content is out of the gate until edited, so a problem it alone
+      // makes the session's does not block; it is still the session's, so not counted above.
+      const live = new Map([...attributed].filter(([file]) => state.gaveUp[file] !== hashes.get(file)));
+      const blocking = caused.filter((problem) => causedBy(problem, live));
+      if (blocking.length > 0) return block('docs', problemLines(blocking), ranMessage());
     }
 
     const guardOff = (state.guardErrors ?? 0) >= GUARD_ERROR_LIMIT;
