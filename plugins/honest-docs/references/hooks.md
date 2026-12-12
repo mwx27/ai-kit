@@ -266,6 +266,8 @@ echo "{\"session_id\":\"manual\",\"cwd\":\"$PWD\"}" | node .claude/honest-docs/h
 - **A Bash write in the background is not attributed.** With `run_in_background`, PostToolUse
   arrives when the command starts, so what the process writes afterwards falls outside the window
   _(observed, November 2026)_.
+- **A change committed in the same Bash call is not attributed.** A path clean before the call
+  and as in `HEAD` after it did not move between the two trees, so a doc it breaks does not block.
 - **`git pull` and `git checkout` attribute nothing**: on a clean tree they change no dirty path.
   `git stash pop` attributes everything it brings back.
 - **NotebookEdit's input has not been seen live**; the path is read from `file_path` or
