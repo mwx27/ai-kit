@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { agentSession, docsBaseline, git, readJson, runHook, sessionPath, tmpRepo, writeDocsRule, writeFiles } from './helpers.mjs';
+import { agentSession, docsBaseline, eventLog, git, readJson, runHook, sessionPath, tmpRepo, writeDocsRule, writeFiles } from './helpers.mjs';
 
 const SESSION = 'session-1';
 
@@ -75,14 +75,18 @@ test('session start: a resume, /clear or compaction keeps the start set and prin
   }
 });
 
-test('reminder: names a doc when code it covers changes, once per doc per session', (t) => {
+test('reminder: names a doc when code it covers changes, once until the doc is edited', (t) => {
   const p = project(t);
   const first = p.session.write('src/a.ts', '2\n', 'Edit');
   assert.equal(first.status, 0);
   assert.equal(first.output.systemMessage, 'docs: check _docs/features/alpha.md');
   assert.equal(first.output.hookSpecificOutput.hookEventName, 'PostToolUse');
   assert.match(first.output.hookSpecificOutput.additionalContext, /^Code a doc lists in its `covers:` frontmatter changed:\nsrc\/a\.ts → _docs\/features\/alpha\.md\n/);
+  assert.ok(first.output.hookSpecificOutput.additionalContext.includes('Each doc is named once, and again only after it is edited.'));
   assert.equal(p.state().docReminders['_docs/features/alpha.md'], 'reminded');
+  const reminder = eventLog(p.root).filter((e) => e.event === 'reminder').at(-1);
+  assert.equal(reminder.docs, 1);
+  assert.deepEqual(reminder.docPaths, ['_docs/features/alpha.md']);
 
   assert.equal(p.session.write('src/b.ts', '2\n').stdout, '');
   assert.equal(p.session.bash(() => p.editor('src/a.ts', '3\n')).stdout, '');
@@ -102,11 +106,32 @@ test('reminder: a covered file a Bash call deletes is named as deleted', (t) => 
   assert.match(run.output.hookSpecificOutput.additionalContext, /lib\/x\.ts \(deleted\) → _docs\/features\/beta\.md/);
 });
 
-test('reminder: a doc the session changed stays quiet', (t) => {
+test('reminder: an edit to a doc arms it: the next change to code it covers names it once', (t) => {
   const p = project(t);
   assert.equal(p.session.write('_docs/features/beta.md', `${doc(['lib/*.ts'])}\nEdited.\n`).stdout, '');
-  assert.equal(p.state().docReminders['_docs/features/beta.md'], 'edited');
-  assert.equal(p.session.write('lib/x.ts', '2\n').stdout, '');
+  assert.equal(p.session.write('lib/x.ts', '2\n').output.systemMessage, 'docs: check _docs/features/beta.md');
+  assert.equal(p.session.write('lib/x.ts', '3\n').stdout, '');
+  assert.equal(eventLog(p.root).filter((e) => e.event === 'reminded-doc-edited').length, 0);
+});
+
+test('reminder: a named doc, then changed, is named again', (t) => {
+  const p = project(t);
+  assert.equal(p.session.write('src/a.ts', '2\n').output.systemMessage, 'docs: check _docs/features/alpha.md');
+  assert.equal(p.session.write('_docs/features/alpha.md', `${doc(['src/**'])}\nEdited.\n`, 'Edit').stdout, '');
+  const edited = eventLog(p.root).filter((e) => e.event === 'reminded-doc-edited');
+  assert.equal(edited.length, 1);
+  assert.equal(edited[0].doc, '_docs/features/alpha.md');
+  assert.equal(edited[0].tool, 'Edit');
+  assert.equal(p.session.write('src/b.ts', '2\n').output.systemMessage, 'docs: check _docs/features/alpha.md');
+  assert.equal(p.session.write('src/a.ts', '3\n').stdout, '');
+});
+
+test('reminder: a named doc not changed stays quiet', (t) => {
+  const p = project(t);
+  assert.equal(p.session.write('src/a.ts', '2\n').output.systemMessage, 'docs: check _docs/features/alpha.md');
+  assert.equal(p.session.write('other.txt', '2\n').stdout, '');
+  assert.equal(p.session.write('src/b.ts', '2\n').stdout, '');
+  assert.equal(eventLog(p.root).filter((e) => e.event === 'reminded-doc-edited').length, 0);
 });
 
 test('reminder: a doc changed in the same Bash call as its code stays quiet', (t) => {
@@ -116,6 +141,8 @@ test('reminder: a doc changed in the same Bash call as its code stays quiet', (t
     p.editor('src/a.ts', '2\n');
   });
   assert.equal(run.stdout, '');
+  // The doc's change in the shared call armed it.
+  assert.equal(p.session.write('src/b.ts', '2\n').output.systemMessage, 'docs: check _docs/features/alpha.md');
 });
 
 test('reminder: only attributed changes count: an editor edit gets none, at its time or later', (t) => {
@@ -154,5 +181,5 @@ test('a reminded doc with problems from before the session gets their count besi
   p.session.start();
   const run = p.session.write('src/a.ts', '2\n');
   // The broken link and the missing Last Updated line.
-  assert.match(run.output.hookSpecificOutput.additionalContext, /session\.\n\n_docs\/features\/alpha\.md has 2 docs problems from before this session$/);
+  assert.match(run.output.hookSpecificOutput.additionalContext, /edited\.\n\n_docs\/features\/alpha\.md has 2 docs problems from before this session$/);
 });

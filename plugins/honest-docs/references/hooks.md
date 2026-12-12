@@ -101,9 +101,10 @@ session editing code never has to do.
 **It reminds, never blocks.** Not every code change falsifies its doc, and whether a sentence is
 still true cannot be checked. The note names the changed file and the doc covering it, asks for a
 `Read` of the doc and an edit only where a sentence went false, and says it is not a request to add
-content. The user sees one `systemMessage` line; several docs from one call share it. A doc the
-session changed, or one already named, stays quiet for the rest of the session; the doc is judged
-before the code, so a call changing both is silent.
+content. The user sees one `systemMessage` line; several docs from one call share it. A doc is
+named once; when the session then changes it, it is armed again, so the next change to code it
+covers names it once more. A doc named and not changed stays quiet for the rest of the session; the
+doc is judged before the code, so a call changing both is silent for that doc.
 
 The first time a reminder names a doc, or an Edit or Write touches one, that has problems in the
 start set, the agent is told how many, as a count only: it is context, not a request to fix them.
