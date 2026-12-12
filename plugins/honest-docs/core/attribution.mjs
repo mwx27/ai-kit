@@ -63,12 +63,16 @@ export function putPre(dir, id, snapshot) {
   writeAtomic(preFile(dir, id), `${JSON.stringify({ tool_use_id: id, ts: new Date().toISOString(), snapshot })}\n`);
 }
 
-/** The Pre snapshot of call `id`, removed as it is read; null when there is none. */
+/**
+ * The Pre of call `id` as `{ snapshot, ts }` (`ts` as stored, or null), removed as it is read; null
+ * when there is none.
+ */
 export function takePre(dir, id) {
   const file = preFile(dir, id);
   let pre = null;
   try {
-    pre = JSON.parse(readFileSync(file, 'utf8')).snapshot ?? null;
+    const stored = JSON.parse(readFileSync(file, 'utf8'));
+    if (stored?.snapshot) pre = { snapshot: stored.snapshot, ts: stored.ts ?? null };
   } catch {
     return null;
   }

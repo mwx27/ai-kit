@@ -272,8 +272,26 @@ echo "{\"session_id\":\"manual\",\"cwd\":\"$PWD\"}" | node .claude/honest-docs/h
 
 ## Event log
 
-The hooks, and what they start (docs-check, the guard), append one JSON line per run to
-`<logDir>/events.jsonl` in the project: the event, the copy's version, the project folder's name,
-where the running code is, and counts, outcomes and timings — never the content of a file or a
-prompt. A script run from a terminal, CI or the agent's Bash writes nothing: only a process a hook
-started does (`.claude/honest-docs/core/log.mjs`). The instruction log never writes here.
+Only a process a hook started writes `<logDir>/events.jsonl` in the project, and so does what it
+starts: docs-check, the guard, and what the guard runs. A script run from a terminal, CI or the agent's
+Bash writes nothing (`.claude/honest-docs/core/log.mjs`).
+
+Each line is one JSON object: the event, the copy's version, the project folder's name, where the
+running code is, and the session — the folder name under `sessions/`, so the line can be joined to
+that session's state; absent without a session id. Then names only: outcomes, counts, timings and
+the repo-relative paths of docs, never the content of a file or a prompt. The log stays when the
+session's folder goes after 30 days.
+
+- `session-start` at every SessionStart.
+- `attribution` at a tool call's Post: for an Edit, Write or NotebookEdit when it recorded a path;
+  for every Bash call with a stored tree whose tree the Post can read, with `paths` (0 when it
+  changed nothing) and `windowMs`, the time between the stored tree and the Post's;
+  `reason: "no-pre"` for a Bash call without one.
+- `reminder` only when the reminder said something, `docPaths` naming the docs; `reminded-doc-edited`
+  when a doc it named is changed.
+- `gate` at every Stop.
+- `docs-check` at each run SessionStart or the gate starts, and `docs-check` or `docs-grep` at each
+  run the guard starts.
+- A config that cannot be read: `reason: "config-error"` under the hook's event, `attribution` for
+  PreToolUse. It is all PreToolUse and the instruction log write here; the instruction log keeps
+  its own log ([`instructions-log.md`](instructions-log.md)).

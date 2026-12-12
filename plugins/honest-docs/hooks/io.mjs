@@ -6,7 +6,8 @@
 // silence: a hook that breaks the session is worse than no hook.
 //
 // HONEST_DOCS_HOOK=1 marks this process and what it spawns as started by a hook: only those write
-// the event log (core/log.mjs).
+// the event log (core/log.mjs). HONEST_DOCS_SESSION carries the session id the same way, to this
+// process and what it spawns.
 import { readFileSync } from 'node:fs';
 
 export function runHook(handler) {
@@ -17,6 +18,8 @@ export function runHook(handler) {
   } catch {
     // Left null; the handler decides what no input means.
   }
+  if (typeof input?.session_id === 'string' && input.session_id !== '') process.env.HONEST_DOCS_SESSION = input.session_id;
+  else delete process.env.HONEST_DOCS_SESSION;
 
   let result = { exitCode: 0 };
   try {

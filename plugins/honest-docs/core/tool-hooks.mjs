@@ -38,7 +38,10 @@ export function preTool(input) {
   return { exitCode: 0 };
 }
 
-/** The paths the call changed, as { path, deleted }, or null when it cannot be told. */
+/**
+ * The paths the call changed, as `{ entries: [{ path, deleted }], windowMs? }`, or null when it cannot
+ * be told. `windowMs`, a Bash call's only: the time between its Pre's tree and its Post's.
+ */
 function changedBy(ctx, input) {
   if (input.tool_name === 'Bash') {
     const pre = input.tool_use_id ? takePre(ctx.dir, input.tool_use_id) : null;
@@ -47,21 +50,30 @@ function changedBy(ctx, input) {
       return null;
     }
     const post = treeSnapshot(ctx.root, ownDirs(ctx.config));
-    return post && diffSnapshots(ctx.root, pre, post);
+    if (!post) return null;
+    const window = Date.now() - Date.parse(pre.ts);
+    return { entries: diffSnapshots(ctx.root, pre.snapshot, post), ...(Number.isFinite(window) ? { windowMs: Math.round(window) } : {}) };
   }
   const file = toolPath(ctx.root, ctx.config, input);
-  return file === null ? [] : [{ path: file, deleted: !existsSync(path.join(ctx.root, file)) }];
+  return { entries: file === null ? [] : [{ path: file, deleted: !existsSync(path.join(ctx.root, file)) }] };
 }
 
 /** PostToolUse (Edit|Write|NotebookEdit|Bash) and PostToolUseFailure (Bash). */
 export function postTool(input) {
   const ctx = setup(input, 'attribution');
   if (!ctx) return { exitCode: 0 };
-  const entries = changedBy(ctx, input);
-  if (!entries || entries.length === 0) return { exitCode: 0 };
+  const changed = changedBy(ctx, input);
+  if (!changed) return { exitCode: 0 };
+  const { entries, windowMs } = changed;
+  const window = windowMs === undefined ? {} : { windowMs };
+  // A Bash call that changed nothing is still logged: the count no-pre is read against.
+  if (entries.length === 0) {
+    if (input.tool_name === 'Bash') logEvent(ctx.root, 'attribution', { tool: 'Bash', paths: 0, ...window });
+    return { exitCode: 0 };
+  }
 
   recordPaths(ctx.dir, { by: input.tool_name, id: input.tool_use_id ?? null, entries });
-  logEvent(ctx.root, 'attribution', { tool: input.tool_name, paths: entries.length });
+  logEvent(ctx.root, 'attribution', { tool: input.tool_name, paths: entries.length, ...window });
 
   const stdout = docReminder({
     root: ctx.root,

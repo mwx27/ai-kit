@@ -2,7 +2,7 @@
 // a hook started (HONEST_DOCS_HOOK=1), one JSON line per event carrying the fields its header lists,
 // metadata only.
 import assert from 'node:assert/strict';
-import { readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { logEvent } from '../core/log.mjs';
@@ -10,18 +10,21 @@ import { PLUGIN_ROOT, PLUGIN_VERSION, agentSession, docsBaseline, eventLog, git,
 
 const HEADER_FIELDS = ['ts', 'event', 'pluginVersion', 'project', 'pluginRoot'];
 
-/** logEvent in this process with HONEST_DOCS_HOOK set to `value` (or unset), restored afterwards. */
-function asHook(value, fn) {
-  const saved = process.env.HONEST_DOCS_HOOK;
-  if (value === undefined) delete process.env.HONEST_DOCS_HOOK;
-  else process.env.HONEST_DOCS_HOOK = value;
+/** Runs `fn` with env variable `name` set to `value` (or unset), restored afterwards. */
+function withEnv(name, value, fn) {
+  const saved = process.env[name];
+  if (value === undefined) delete process.env[name];
+  else process.env[name] = value;
   try {
     fn();
   } finally {
-    if (saved === undefined) delete process.env.HONEST_DOCS_HOOK;
-    else process.env.HONEST_DOCS_HOOK = saved;
+    if (saved === undefined) delete process.env[name];
+    else process.env[name] = saved;
   }
 }
+
+/** logEvent in this process with HONEST_DOCS_HOOK set to `value` (or unset), restored afterwards. */
+const asHook = (value, fn) => withEnv('HONEST_DOCS_HOOK', value, fn);
 
 test('outside a hook nothing is written', (t) => {
   const { dir, root } = tmpRepo(t);
@@ -56,6 +59,19 @@ test('from a hook: one line in <logDir>/events.jsonl, the header fields first, t
   assert.equal(first.pluginRoot, PLUGIN_ROOT);
   assert.equal(first.n, 1);
   assert.equal(second.n, 2);
+});
+
+test('from a hook with a session id: `session` after the header, as the session folder\'s name; none without one', (t) => {
+  const { root } = tmpRepo(t);
+  asHook('1', () => {
+    withEnv('HONEST_DOCS_SESSION', 'a/b', () => logEvent(root, 'probe', { n: 1 }));
+    withEnv('HONEST_DOCS_SESSION', undefined, () => logEvent(root, 'probe', { n: 2 }));
+  });
+
+  const [withSession, without] = eventLog(root);
+  assert.deepEqual(Object.keys(withSession), [...HEADER_FIELDS, 'session', 'n']);
+  assert.equal(withSession.session, 'a_b');
+  assert.deepEqual(Object.keys(without), [...HEADER_FIELDS, 'n']);
 });
 
 test('the config moves it with logDir', (t) => {
@@ -95,7 +111,9 @@ test('the hooks and the docs-check they run log their events; the instructions l
   // SessionStart and the gate each run docs-check, and those runs log too.
   const logged = eventLog(root);
   assert.deepEqual(logged.map((e) => e.event), ['docs-check', 'session-start', 'attribution', 'attribution', 'docs-check', 'gate']);
-  for (const e of logged) assert.deepEqual(Object.keys(e).slice(0, 5), HEADER_FIELDS);
+  for (const e of logged) assert.deepEqual(Object.keys(e).slice(0, 6), [...HEADER_FIELDS, 'session']);
+  // The docs-check runs too, children of the hooks.
+  assert.deepEqual(logged.map((e) => e.session), logged.map(() => 's'));
   assert.deepEqual(
     { ...logged[1], ts: undefined },
     { ...logged[1], ts: undefined, source: 'startup', written: true, problems: 0 }
@@ -108,6 +126,23 @@ test('the hooks and the docs-check they run log their events; the instructions l
   assert.equal(logged[5].checked, 2);
   // Metadata only: no file content or path from the tree in any record.
   assert.doesNotMatch(JSON.stringify(logged), /src\/[ab]\.ts|CLAUDE\.md/);
+});
+
+test('the guard a Stop starts sees the session id', (t) => {
+  const { dir, root } = tmpRepo(t, { ...docsBaseline(), 'src/a.ts': '1\n' });
+  writeDocsRule(root);
+  const seen = path.join(dir, 'guard-session.txt');
+  // `--` ends node's own options, so the gate's --changed reaches the script.
+  const script = `require('node:fs').writeFileSync(${JSON.stringify(seen)}, process.env.HONEST_DOCS_SESSION ?? '')`;
+  writeFileSync(path.join(root, '.claude/honest-docs.json'), JSON.stringify({ guard: { command: [process.execPath, '-e', script, '--'] } }));
+  git(root, 'add', '-A');
+  git(root, 'commit', '-q', '-m', 'rule');
+
+  const session = agentSession(root, 's');
+  session.start();
+  session.write('src/a.ts', '2\n', 'Edit');
+  runHook('stop-gate', { session_id: 's', permission_mode: 'default' }, { root });
+  assert.equal(existsSync(seen) ? readFileSync(seen, 'utf8') : null, 's');
 });
 
 test('with a broken config the session start and the tool hooks say nothing and log config-error in the default logDir', (t) => {
