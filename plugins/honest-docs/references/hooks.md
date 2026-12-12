@@ -47,10 +47,11 @@ The hooks keep their state and logs in `.claude/honest-docs-state/`: one folder 
 `sessions/` (`stateDir`), and `logs/` (`logDir`). The folder holds a `.gitignore` of `*`, written
 with it, so nothing in it reaches `git status` whatever the project's `.gitignore` says; every hook
 makes its folders through `.claude/honest-docs/core/state-dir.mjs`, the one place that writes it.
-Prettier does not read a nested `.gitignore`, so install lists the folder in `.prettierignore`
-beside the copy. SessionStart removes the folder of a session nothing has changed in for 30 days;
-a session resumed after that starts as one without a start set
-([below](#sessionstart-the-start-set)). The logs stay: they are measurements.
+Prettier does not read a nested `.gitignore`, so install adds the folder, beside the copy, to the
+project's `.prettierignore` when the file exists and does not cover them yet; without one it
+creates none and leaves the agent a `next:` line to add both. SessionStart removes the folder of a
+session nothing has changed in for 30 days; a session resumed after that starts as one without a
+start set ([below](#sessionstart-the-start-set)). The logs stay: they are measurements.
 
 A `stateDir` or `logDir` moved elsewhere gets no `.gitignore`: the project chose the place, and
 init and update warn when git does not ignore it. They also warn about files git tracks there, and
