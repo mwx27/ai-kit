@@ -295,7 +295,8 @@ session's folder goes after 30 days.
   `reason: "no-pre"` for a Bash call without one.
 - `reminder` only when the reminder said something, `docPaths` naming the docs; `reminded-doc-edited`
   when a doc it named is changed.
-- `gate` at every Stop.
+- `gate` at every Stop; where the guard said `GUARD_ERROR` its `reason` starts with `guard-error`,
+  and is `internal-error` where the gate failed: their text goes only to [the gate's log](#its-log).
 - `docs-check` at each run SessionStart or the gate starts, and `docs-check` or `docs-grep` at each
   run the guard starts.
 - A config that cannot be read: `reason: "config-error"` under the hook's event, `attribution` for

@@ -327,7 +327,17 @@ test('GUARD_ERROR without a reason, and its event log line', (t) => {
   assert.match(run.message, /could not check \(no reason given\)/);
   const gate = eventLog(p.root).find((e) => e.event === 'gate');
   assert.equal(gate.outcome, 'unchecked');
-  assert.equal(gate.reason, 'no reason given');
+  assert.equal(gate.reason, 'guard-error');
+});
+
+test("GUARD_ERROR's text stays out of the event log and goes to the gate's log", (t) => {
+  const p = project(t);
+  p.write('src/a.ts', 'export const a = 2;\n');
+  const run = p.stop({ exit: 1, output: 'GUARD_ERROR reason=db at postgres://user:secret@host is down\n' });
+  assert.equal(run.status, 0);
+  assert.equal(eventLog(p.root).find((e) => e.event === 'gate').reason, 'guard-error');
+  assert.doesNotMatch(JSON.stringify(eventLog(p.root)), /secret/);
+  assert.ok(p.gateLog()[0].endsWith('db at postgres://user:secret@host is down'), p.gateLog()[0]);
 });
 
 test('permission_mode=plan: never runs the guard, never blocks', (t) => {
@@ -693,7 +703,7 @@ test('any other internal error is reported too, without blocking', (t) => {
   assert.equal(run.status, 0);
   assert.equal(run.stderr, '');
   assert.match(run.message, /^honest-docs: the Stop gate failed \(.+\) and checked nothing this turn\.$/);
-  assert.match(gateEvents[0].reason, /^internal-error: /);
+  assert.equal(gateEvents[0].reason, 'internal-error');
 });
 
 test('an unreadable payload exits 0', (t) => {
