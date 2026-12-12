@@ -107,6 +107,28 @@ test('Bash: a Post with no Pre records nothing and logs no-pre', (t) => {
   );
 });
 
+test('Bash: a call that changes nothing records nothing and logs paths: 0 with its window', (t) => {
+  const p = project(t);
+  const run = p.session.bash();
+  assert.deepEqual([run.status, run.stdout], [0, '']);
+  assert.deepEqual(p.recorded(), []);
+  const logged = eventLog(p.root).filter((e) => e.event === 'attribution');
+  assert.deepEqual(logged.map((e) => [e.tool, e.paths]), [['Bash', 0]]);
+  assert.ok(Number.isInteger(logged[0].windowMs) && logged[0].windowMs >= 0, String(logged[0].windowMs));
+});
+
+test('the window is logged for a Bash call with a Pre, not for an Edit or a Bash call without one', (t) => {
+  const p = project(t);
+  p.session.bash(() => p.editor('src/new.ts', '1\n'));
+  p.session.write('src/a.ts', '2\n', 'Edit');
+  p.session.bash(() => p.editor('src/b.ts', '1\n'), { pre: false });
+  const [bash, edit, noPre] = eventLog(p.root).filter((e) => e.event === 'attribution');
+  assert.deepEqual([bash.tool, bash.paths], ['Bash', 1]);
+  assert.ok(Number.isInteger(bash.windowMs) && bash.windowMs >= 0, String(bash.windowMs));
+  assert.deepEqual([edit.tool, edit.paths, 'windowMs' in edit], ['Edit', 1, false]);
+  assert.deepEqual([noPre.reason, 'windowMs' in noPre], ['no-pre', false]);
+});
+
 test('Bash: git commit is not a change, an edit committed in the same call is', (t) => {
   const p = project(t);
   p.editor('src/a.ts', 'wip\n');
