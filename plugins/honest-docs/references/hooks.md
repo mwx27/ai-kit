@@ -175,12 +175,15 @@ again. Without git the gate knows nothing about the tree and does not block.
 
 ### The guard contract
 
+An example to adapt rather than copy: [`guard.md`](guard.md).
+
 - `guard.command` is an argv array. The gate runs `<argv…> --changed <files…>` from the project
   root, with the files it checks that are still on disk, and `HONEST_DOCS_SCRIPTS` set to the copy's
   `scripts/` folder. A turn that only deleted files does not run it.
 - The guard need not run docs-check. One that still does
   (`node "$HONEST_DOCS_SCRIPTS/docs-check.mjs"`) runs it a second time, which costs time and
-  nothing else — and blocks on every problem in the repo, which the gate itself does not.
+  nothing else — and blocks on every problem in the repo, which the gate itself does not. When the
+  guard's output has a line starting `docs-check:`, the gate says so to the user at every stop.
 - Exit 0 passes; any other exit code fails, unless the guard says it could not check (`GUARD_ERROR`,
   below). A docs-check that cannot start, is killed past 20 s, exits non-zero or prints what the
   gate cannot read blocks nothing: the stop goes through with a `systemMessage` that the gate

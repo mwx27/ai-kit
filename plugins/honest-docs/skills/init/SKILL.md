@@ -54,6 +54,7 @@ When the user asks what to put in `.claude/honest-docs.json`, read the page for 
 `<plugin_root>` in them means `${CLAUDE_PLUGIN_ROOT}`.
 
 - `guard.command` — what the Stop gate does with it and what the command must do:
-  [`hooks.md`](${CLAUDE_PLUGIN_ROOT}/references/hooks.md).
+  [`hooks.md`](${CLAUDE_PLUGIN_ROOT}/references/hooks.md); an example guard:
+  [`guard.md`](${CLAUDE_PLUGIN_ROOT}/references/guard.md).
 - `instructionsLog` — the measurement it turns on:
   [`instructions-log.md`](${CLAUDE_PLUGIN_ROOT}/references/instructions-log.md).
