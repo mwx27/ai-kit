@@ -451,6 +451,26 @@ test('old path: broken docs block as check docs before the guard runs', (t) => {
   assert.equal(p.state().failure.check, 'docs');
 });
 
+const RUNS_DOCS_CHECK =
+  ' - the guard runs docs-check itself, which blocks on docs problems from before this session too; the gate already runs it';
+
+test('a guard whose output has a docs-check line: the user is told at a pass', (t) => {
+  const p = project(t);
+  p.write('src/a.ts', 'export const a = 2;\n');
+  const run = p.stop({ output: 'docs-check: 2 files, no problems\n' });
+  assert.equal(run.status, 0, run.stderr);
+  assert.ok(run.message.endsWith(RUNS_DOCS_CHECK), run.message);
+});
+
+test('a guard whose output has a docs-check line: the user is told at a failure', (t) => {
+  const p = project(t);
+  p.write('src/a.ts', 'export const a = 2;\n');
+  const run = p.stop({ exit: 1, output: `docs-check: 2 files, no problems\n${FAIL_OUTPUT}` });
+  assert.equal(run.status, 2);
+  assert.equal(p.state().failure.check, 'eslint');
+  assert.ok(run.message.endsWith(RUNS_DOCS_CHECK), run.message);
+});
+
 test('Last Updated is stamped from the mtime, in the configured zone, and the mtime is kept', (t) => {
   const p = project(t, { files: { '_docs/doc.md': LAST_UPDATED_DOC } });
   writeFiles(p.root, {

@@ -241,8 +241,9 @@ export function gate(input) {
     const ran = [];
     let others = '';
     let taken = '';
+    let ownDocsCheck = '';
     const ranMessage = () =>
-      `${ran.join(', ')}: ${files.length} ${plural(files.length)}, ${((Date.now() - checksStart) / 1000).toFixed(1)}s${others}${taken}`;
+      `${ran.join(', ')}: ${files.length} ${plural(files.length)}, ${((Date.now() - checksStart) / 1000).toFixed(1)}s${others}${taken}${ownDocsCheck}`;
     const notes = [];
     const withNotes = (reason) => [reason, ...notes].filter(Boolean).join(' ');
 
@@ -367,8 +368,14 @@ export function gate(input) {
       // The guard ran and answered: the run of stops it could not run at is over.
       const hadGuardErrors = state.guardErrors !== undefined;
       delete state.guardErrors;
+      const output = `${run.stdout ?? ''}${run.stderr ?? ''}`;
+      // A guard still running docs-check blocks on every docs problem in the repo, not only this
+      // session's; the user is told at every stop, the agent is not.
+      if (/^docs-check:/m.test(output)) {
+        ownDocsCheck =
+          ' - the guard runs docs-check itself, which blocks on docs problems from before this session too; the gate already runs it';
+      }
       if (run.status !== 0) {
-        const output = `${run.stdout ?? ''}${run.stderr ?? ''}`;
         const reason = guardError(output);
         if (reason !== null) {
           // Not a verdict on the files: nothing enters `verified` or the repeat count, and the stop
