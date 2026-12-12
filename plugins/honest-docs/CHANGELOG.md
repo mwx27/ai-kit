@@ -6,6 +6,31 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and th
 
 ---
 
+## [0.2.3] — 2026-12-12
+
+### Changed
+
+- **A guard that cannot run is reported, and turns itself off.** When `guard.command` cannot start or is killed past 150 s, the stop still goes through with the changed files unverified, and you are now told why. After 2 such stops with no exit status from the guard between them, the guard is off for the rest of the session, a `/clear` or `--resume` included: later stops run docs-check alone. A new session runs the guard again.
+- **You hear when the end-of-turn check stops blocking on problems already there.** When a stop takes the start set itself (hooks added mid-session, a first install, a session-start docs-check that failed, or `/honest-docs:update` mid-session), what the session had already broken counts as from before it and does not block for the rest of the session. The message now says so, with the count.
+- **The reminder names a doc again after it is edited.** It used to name each doc once per session. Editing the doc arms it again, so the next change to code it covers names it once more; a doc named and not edited stays quiet.
+
+### Added
+
+- **An example guard** in [`references/guard.md`](references/guard.md): a script to adapt, never installed in a project, run by the plugin's tests.
+- **A note when your guard still runs docs-check itself.** The gate already runs it, and a guard that runs it too blocks on every docs problem in the repo, not only the session's. You see the note at every stop while the guard's output has a `docs-check:` line.
+- **More in the event log** (`events.jsonl`): the session in every event that has one, the docs a reminder named and an event when one of them is then edited, the window of a Bash call, and Bash calls that changed nothing.
+
+### Fixed
+
+- **A doc the gate gave up on no longer blocks a later turn that changes another file.** After the third identical failure the gate lets the stop through and leaves those files alone until they are edited again; a later stop that changed only other files blocked on the same problem again.
+- **The event log keeps names only.** The `gate` event carried the text your guard printed after `GUARD_ERROR reason=`, and the message of an internal error. It now carries `guard-error` and `internal-error`; the text goes only to the gate's own log.
+
+### Known limitations
+
+- A file clean before a Bash call, then changed and committed inside it, is not attributed to the session, so a doc it breaks does not block ([`references/hooks.md`](references/hooks.md#limits)).
+
+---
+
 ## [0.2.2] — 2026-11-25
 
 ### Added
@@ -26,7 +51,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and th
 
 ### Changed
 
-- **The checks keep their working files in `.claude/honest-docs-state/`, which git ignores on its own.** It holds a `.gitignore` of its own, so setup no longer asks you to add `artifacts/` to yours. Install also lists the folder in `.prettierignore`. A `stateDir` or `logDir` you set elsewhere stays where it is; init and update warn when git does not ignore it. The files earlier versions left in `artifacts/` are named once by update, never deleted.
+- **The checks keep their working files in `.claude/honest-docs-state/`, which git ignores on its own.** It holds a `.gitignore` of its own, so setup no longer asks you to add `artifacts/` to yours. Install also adds the folder to `.prettierignore` when the project has one. A `stateDir` or `logDir` you set elsewhere stays where it is; init and update warn when git does not ignore it. The files earlier versions left in `artifacts/` are named once by update, never deleted.
 - **`/honest-docs:init` asks which folder holds the docs about your code**, before it writes anything: `_docs/`, `docs/` or a docs folder the project already has. One option explains the choice, from [`references/docs-folder.md`](references/docs-folder.md). A docs folder chosen there that does not exist yet gets a note, not a warning.
 - **`/honest-docs:init` creates a missing `CLAUDE.md`.** Next to an `AGENTS.md`, it starts the new file with `@AGENTS.md`: Claude Code reads `AGENTS.md` only where there is no `CLAUDE.md`, so without the import the agent would lose it. `/honest-docs:update` still stops on a missing `CLAUDE.md`, since someone removed it.
 
@@ -98,7 +123,7 @@ A project on 0.1.x moves by running `/honest-docs:init`, not `update`: there is 
 
 ---
 
-## [0.1.6] — 2026-10-13
+## [0.1.6] — 2026-10-14
 
 ### Fixed
 
