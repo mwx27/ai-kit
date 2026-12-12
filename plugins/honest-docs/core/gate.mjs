@@ -59,7 +59,8 @@
 // `docs-check-only`, and a stop that took the start set `start-set-at-stop` or `start-set-renewed`;
 // `unchecked` carries the guard's GUARD_ERROR reason, or `guard-off` once the guard is off for the
 // session, and `error` means a step could not be run at all. The same outcome goes to the shared
-// event log (core/log.mjs).
+// event log (core/log.mjs), its reason as a name only: `guard-error` for the guard's text and
+// `internal-error` for an exception's message, which stay in this log.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync } from 'node:fs';
@@ -144,9 +145,9 @@ export function gate(input) {
   let logDir = null;
 
   /** One line per invocation. `ran` means docs-check was started; `skipped` means nothing was. */
-  function audit(kind, changed, checked, outcome, reason = '', check = undefined) {
+  function audit(kind, changed, checked, outcome, reason = '', check = undefined, eventReason = reason) {
     const ms = Date.now() - start;
-    logEvent(root, 'gate', { kind, outcome, reason: reason && reason !== check ? reason : undefined, check, changed, checked, ms });
+    logEvent(root, 'gate', { kind, outcome, reason: eventReason && eventReason !== check ? eventReason : undefined, check, changed, checked, ms });
     if (!logDir) return;
     try {
       makeDir(logDir);
@@ -386,7 +387,7 @@ export function gate(input) {
           // goes through. The user is told; the agent is not, so it does not set about fixing the
           // environment.
           if (hadGuardErrors) store.write(state);
-          audit('ran', changed, files.length, 'unchecked', withNotes(reason));
+          audit('ran', changed, files.length, 'unchecked', withNotes(reason), undefined, withNotes('guard-error'));
           return {
             stdout: JSON.stringify({
               systemMessage:
@@ -421,7 +422,7 @@ export function gate(input) {
       };
     }
     const detail = error?.message ?? String(error);
-    audit('skipped', 0, 0, '-', `internal-error: ${detail}`);
+    audit('skipped', 0, 0, '-', `internal-error: ${detail}`, undefined, 'internal-error');
     return {
       stdout: JSON.stringify({ systemMessage: `honest-docs: the Stop gate failed (${detail}) and checked nothing this turn.` }),
       exitCode: 0,
