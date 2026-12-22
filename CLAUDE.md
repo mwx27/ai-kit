@@ -1,8 +1,9 @@
 # CLAUDE.md — maintaining this repo
 
 A personal plugin marketplace. Each plugin lives under `plugins/<name>/` (manifest in
-`.claude-plugin/plugin.json`, registered in `.claude-plugin/marketplace.json`); user-facing
-intro and install steps live in `README.md`. The notes below are conventions for *editing*
+`.claude-plugin/plugin.json`, registered in `.claude-plugin/marketplace.json`); what a plugin
+does, its setup and its limitations live in `plugins/<name>/README.md`, and the root `README.md`
+only lists the plugins and links to them. The notes below are conventions for *editing*
 skills here that aren't obvious from the tree — they deliberately don't restate the README
 or the global git rules in `~/.claude/CLAUDE.md`.
 
