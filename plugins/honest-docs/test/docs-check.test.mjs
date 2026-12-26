@@ -108,6 +108,32 @@ test('anchors: a link to a heading that does not exist', (t) => {
   assertOnly(check(root), 'anchors', '_docs/features/alpha.md:10  no heading "#nope" in ../tools/beta.md');
 });
 
+/** beta.md's extra headings: one with letters outside ASCII, and two of the same name. */
+const MORE_HEADINGS = '\n## Jak to działa\n\n## Setup\n\n## Setup\n';
+
+test('anchors: letters outside ASCII, percent-encoded or not, and a repeated heading', (t) => {
+  const { root } = cleanProject(t);
+  edit(root, '_docs/tools/beta.md', (text) => text + MORE_HEADINGS);
+  const links = ['jak-to-działa', 'jak-to-dzia%C5%82a', 'setup-1'].map((anchor) => `[x](../tools/beta.md#${anchor})\n`);
+  edit(root, '_docs/features/alpha.md', (text) => `${text}\n${links.join('')}`);
+  const run = check(root);
+  assert.equal(run.status, 0, run.stderr);
+});
+
+for (const [what, anchor] of [
+  ['a letter outside ASCII left out', 'jak-to-dziaa'],
+  ['a comment in a code block', 'install-it'],
+  ['one repeat more than there is', 'setup-2'],
+  ['an escape that cannot be decoded', 'bad%escape'],
+]) {
+  test(`anchors: ${what} is no heading`, (t) => {
+    const { root } = cleanProject(t);
+    edit(root, '_docs/tools/beta.md', (text) => `${text}${MORE_HEADINGS}\n\`\`\`bash\n# install it\n\`\`\`\n`);
+    edit(root, '_docs/features/alpha.md', (text) => `${text}\n[x](../tools/beta.md#${anchor})\n`);
+    assertOnly(check(root), 'anchors', `_docs/features/alpha.md:12  no heading "#${anchor}" in ../tools/beta.md`);
+  });
+}
+
 test('paths: a backticked repo path that does not exist', (t) => {
   const { root } = cleanProject(t);
   edit(root, '_docs/features/alpha.md', (text) => text.replace('src/alpha.ts', 'src/gone.ts'));

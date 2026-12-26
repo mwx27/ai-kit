@@ -55,6 +55,7 @@ import { CONFIG_FILE, COPY_DIR } from './config.mjs';
 import { docSet } from './doc-set.mjs';
 import { LAST_UPDATED_LINE, lastUpdatedLine } from './last-updated.mjs';
 import { PLUGIN_ROOT, pluginVersion } from './log.mjs';
+import { lineKinds } from './markdown.mjs';
 import { posixPath } from './posix-path.mjs';
 import { MANIFEST } from './version.mjs';
 
@@ -216,16 +217,8 @@ function lastCommitDate(root, file) {
  */
 function underH1(text, line) {
   const lines = text.split('\n');
-  let fenced = false;
-  let front = lines[0] === '---';
-  const h1 = lines.findIndex((l, i) => {
-    if (front) {
-      if (i > 0 && l === '---') front = false;
-      return false;
-    }
-    if (/^(```|~~~)/.test(l)) fenced = !fenced;
-    return !fenced && /^# /.test(l);
-  });
+  const kinds = lineKinds(lines);
+  const h1 = lines.findIndex((l, i) => kinds[i] === 'text' && /^# /.test(l));
   if (h1 === -1) return null;
   const rest = lines.slice(h1 + 1);
   while (rest.length > 0 && rest[0].trim() === '') rest.shift();

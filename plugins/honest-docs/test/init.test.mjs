@@ -378,6 +378,16 @@ test('a committed doc without a Last Updated line gets one dated by its last com
   assert.doesNotMatch(init(root).stdout, /added/);
 });
 
+test('a # line in a fence nested in a longer one is not the H1', (t) => {
+  const fence = '````md\n```sh\n# Not the title\n```\n````\n';
+  const { root } = tmpRepo(t, { 'CLAUDE.md': after(), ...UTC });
+  writeFiles(root, { '_docs/a.md': `${fence}\n# A\n` });
+  utimesSync(path.join(root, '_docs/a.md'), OLD, OLD);
+  const run = init(root);
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(read(root, '_docs/a.md'), `${fence}\n# A\n\n**Last Updated:** 2020-05-06 07:08 UTC\n`);
+});
+
 test('an uncommitted doc without a Last Updated line gets its mtime', (t) => {
   const { root } = tmpRepo(t, { 'CLAUDE.md': after(), ...UTC });
   writeFiles(root, { '_docs/a.md': '# A\n' });

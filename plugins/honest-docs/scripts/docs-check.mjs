@@ -17,6 +17,7 @@ import { ignoredByGit } from '../core/git-ignored.mjs';
 import { checkInit, listedRules, rulesSection } from '../core/init.mjs';
 import { LAST_UPDATED_LINE } from '../core/last-updated.mjs';
 import { logEvent } from '../core/log.mjs';
+import { headingAnchors } from '../core/markdown.mjs';
 import { posixPath } from '../core/posix-path.mjs';
 import { SPECIFIER_EXTENSIONS } from '../core/problems.mjs';
 
@@ -91,31 +92,16 @@ const docsIn = (dir) =>
     .docs.filter((doc) => !doc.slice(dir.length + 1).includes('/'))
     .map((doc) => doc.slice(dir.length + 1));
 
-/**
- * GitHub's slugger. Two of its rules are worth reproducing exactly: punctuation is deleted rather
- * than replaced, and the spaces around it survive — so "Errors — `ApiError`" becomes
- * `errors--apierror`, with a gap where the dash was. Collapsing whitespace here reports live
- * anchors as broken.
- */
-const slug = (heading) =>
-  heading
-    .replace(/^#+\s*/, '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/\s/g, '-');
+const headings = new Map(docs.map((doc) => [doc, headingAnchors(readFileSync(doc, 'utf8'))]));
 
-const headings = new Map(
-  docs.map((doc) => [
-    doc,
-    new Set(
-      readFileSync(doc, 'utf8')
-        .split('\n')
-        .filter((l) => l.startsWith('#'))
-        .map(slug)
-    ),
-  ])
-);
+/** A link's anchor as the browser reads it, or as written when it cannot be decoded. */
+const decoded = (anchor) => {
+  try {
+    return decodeURIComponent(anchor);
+  } catch {
+    return anchor;
+  }
+};
 
 // Not every project has one; then every script a doc runs is reported, and none is no problem.
 const pkg = existsSync(join(ROOT, 'package.json')) ? JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) : null;
@@ -189,7 +175,7 @@ for (const doc of docs) {
         report('anchors', rel, line, lineNumber('link', raw), { target: targetPath });
         continue;
       }
-      if (anchor && headings.has(file) && !headings.get(file).has(anchor)) {
+      if (anchor && headings.has(file) && !headings.get(file).has(decoded(anchor))) {
         report('anchors', rel, line, `no heading "#${anchor}" in ${target || 'this file'}`, {
           related: [targetPath],
         });
