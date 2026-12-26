@@ -55,8 +55,9 @@ not yet added passes, and drops what is gone from disk, so a doc outliving its d
 before the deletion is staged. A `covers:` key the parser reads no glob from — `covers: []`, a
 one-line value — is an error too: the parser reads only a block list, and a key it
 cannot read would otherwise pass as a doc that covers nothing. That part is a plain file read;
-without git only the matching is skipped, with one line of output. The globs are root-anchored, read
-by the same `.claude/honest-docs/core/doc-covers.mjs` as the doc reminder
+without git only the matching is skipped, with one line of output. The globs are root-anchored and
+may hold `*`, `**`, `?` and `{a,b}`, the last holding any of them; they are read by the same
+`.claude/honest-docs/core/doc-covers.mjs` as the doc reminder
 ([`hooks.md`](hooks.md#the-doc-reminder)).
 
 A path git ignores gets no verdict from `links`, `anchors` or `paths`, whether or not it is on disk,
@@ -80,7 +81,8 @@ reported as missing instead. A link to a GitHub line anchor, `#L12` or `#L12-L30
 `scripts` checks only the `run` forms. A bare `yarn X` or `pnpm X` also runs a dependency's binary
 (yarn's and pnpm's docs say so), so `yarn tsc` names no script, is no error, and is left alone.
 `yarn run X` and `bun run X` can run a binary too (their docs say so), so a doc naming
-`yarn run tsc` is reported.
+`yarn run tsc` is reported. A name in capitals only (`npm run X`) is a placeholder and is left alone,
+and so is a pattern (`build:*`).
 
 A project without `package.json` gets every script its docs run reported under `scripts`, as
 `no package.json`, and nothing when they name none. Without the index file, `index` reports that

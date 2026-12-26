@@ -260,6 +260,46 @@ test('scripts: npm run inside a longer word is not a command', (t) => {
   assert.equal(check(root).status, 0);
 });
 
+/** The clean project with `scripts` in package.json, and `added` as line 12 of alpha.md. */
+function scriptsProject(t, scripts, added) {
+  const project = linkProject(t, added);
+  writeFiles(project.root, { 'package.json': JSON.stringify({ scripts: Object.fromEntries(scripts.map((name) => [name, 'x'])) }) });
+  return project;
+}
+
+const SCRIPTS = ['build', 'buildAll', 'test', 'test.unit'];
+
+for (const [what, added, scripts = SCRIPTS] of [
+  ['a name with a capital letter', '`npm run buildAll`'],
+  ['a name with a capital letter, its beginning no script', '`npm run buildAll`', ['buildAll', 'test']],
+  ['a name with a dot', '`npm run test.unit`'],
+  ['a name at the end of a sentence', 'Then npm run build.'],
+  ['a name with a dot at the end of a sentence', 'Then npm run test.unit.'],
+  ['a name before an ellipsis', 'Then npm run build...'],
+  ['a pattern after a colon', '`npm run build:*`'],
+  ['a pattern after a dot', '`npm run nope.*`'],
+  ['a one-letter placeholder', '`npm run X`'],
+  ['a placeholder in capitals', '`yarn run SCRIPT_NAME`'],
+]) {
+  test(`scripts: ${what} is no problem`, (t) => {
+    const { root } = scriptsProject(t, scripts, added);
+    const run = check(root);
+    assert.equal(run.status, 0, run.stderr);
+  });
+}
+
+for (const [what, added, name] of [
+  ['with a capital letter, its beginning a script', '`npm run buildMissing`', 'buildMissing'],
+  ['with a dot, its beginning a script', '`npm run test.gone`', 'test.gone'],
+  ['with a dot, at the end of a sentence', 'Then npm run test.gone.', 'test.gone'],
+  ['starting with a capital letter', '`npm run Build`', 'Build'],
+]) {
+  test(`scripts: a missing name ${what} is reported whole`, (t) => {
+    const { root } = scriptsProject(t, SCRIPTS, added);
+    assertOnly(check(root), 'scripts', `_docs/features/alpha.md:12  no npm script: ${name}`);
+  });
+}
+
 test('index: a page in _docs/features/ the index does not list', (t) => {
   const { root } = cleanProject(t);
   writeFiles(root, { '_docs/features/gamma.md': BETA.replace('Beta', 'Gamma') });
@@ -289,6 +329,19 @@ test('covers: a glob that matches no file', (t) => {
   const { root } = cleanProject(t);
   edit(root, '_docs/features/alpha.md', (text) => text.replace("'src/**'", "'lib/**'"));
   assertOnly(check(root), 'covers', '_docs/features/alpha.md  covers matches no file: lib/**');
+});
+
+test('covers: ** in braces, one option matching', (t) => {
+  const { root } = cleanProject(t);
+  edit(root, '_docs/features/alpha.md', (text) => text.replace("'src/**'", "'{src/**,lib/**}'"));
+  const run = check(root);
+  assert.equal(run.status, 0, run.stderr);
+});
+
+test('covers: a glob with braces, no option matching', (t) => {
+  const { root } = cleanProject(t);
+  edit(root, '_docs/features/alpha.md', (text) => text.replace("'src/**'", "'{lib/*.ts,gone/**}'"));
+  assertOnly(check(root), 'covers', '_docs/features/alpha.md  covers matches no file: {lib/*.ts,gone/**}');
 });
 
 test('covers: a key no glob can be read from', (t) => {
