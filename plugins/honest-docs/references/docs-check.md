@@ -31,7 +31,7 @@ as pointers, and a rule linked only there is still missing from the index.
 | `scripts` | every `npm run X`, `pnpm run X`, `yarn run X` and `bun run X` names a script in `package.json`                                                                                                                                                   |
 | `index`   | the docs index in the index file (`index.file`, `CLAUDE.md` by default) and the `index.groups` folders under the docs folder (`features` and `tools`) agree, both ways; so do its Rules section (`index.rulesHeading`, `Rules`) and `.claude/rules/` |
 | `covers`  | every glob in a doc's `covers:` frontmatter matches a file on disk that git tracks or would track, and the key holds one                                                                                                                         |
-| `updated` | every page in the docs folder outside the `undated` folders (none by default) has exactly one line starting with `**Last Updated:**`                                                                                                             |
+| `updated` | every page in the docs folder outside the `undated` folders (none by default) has exactly one Last Updated line, `**Last Updated:**` or `**Last Updated**:`                                                                                      |
 | `init`    | `.claude/rules/docs.md` exists and, its last line aside, reads as `/honest-docs:init` would write it now; the index file holds the current version of each fragment `/honest-docs:init` writes — the `Read` line and the docs policy — exactly once |
 
 `updated` exists because the gate only rewrites a date line that is already there

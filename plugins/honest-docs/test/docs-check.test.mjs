@@ -441,6 +441,24 @@ test('updated: a doc in _docs/ without its Last Updated line', (t) => {
   );
 });
 
+test('updated: a date line with the colon outside the bold counts as the one line', (t) => {
+  const { root } = cleanProject(t);
+  edit(root, '_docs/tools/beta.md', (text) => text.replace('**Last Updated:** 2026-01-01 10:00 CET', '**Last Updated**: 2026-01-01'));
+  const run = check(root);
+  assert.equal(run.status, 0, run.stderr);
+});
+
+for (const [name, second] of [
+  ['one in each form', '**Last Updated**: 2026-01-01'],
+  ['both in the usual form', '**Last Updated:** 2026-01-02 10:00 CET'],
+]) {
+  test(`updated: a doc with two date lines, ${name}`, (t) => {
+    const { root } = cleanProject(t);
+    edit(root, '_docs/tools/beta.md', (text) => text.replace('## Details', `${second}\n\n## Details`));
+    assertOnly(check(root), 'updated', '_docs/tools/beta.md  2 Last Updated lines, expected one');
+  });
+}
+
 test('updated: a folder listed in undated is exempt', (t) => {
   const { root } = cleanProject(t);
   writeFiles(root, {

@@ -9,7 +9,8 @@
 import { readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-export const LAST_UPDATED_LINE = /^\*\*Last Updated:\*\* .*$/m;
+// `**Last Updated**:`, the colon outside the bold, is read too; the gate rewrites it in the usual form.
+export const LAST_UPDATED_LINE = /^\*\*Last Updated(?::\*\*|\*\*:) .*$/m;
 
 // en-GB is what yields CET / CEST rather than GMT+1 / GMT+2 for a European zone.
 const formatter = (timeZone) =>

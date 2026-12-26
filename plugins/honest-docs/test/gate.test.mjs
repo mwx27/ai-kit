@@ -835,6 +835,35 @@ test('Last Updated: an attributed doc is restamped, a doc changed only in the ed
   assert.equal(readFileSync(path.join(p.root, '_docs/b.md'), 'utf8'), `${LAST_UPDATED_DOC}More.\n`);
 });
 
+test('Last Updated: a line with the colon outside the bold is rewritten in the usual form, and the mtime is kept', (t) => {
+  const text = '# Doc\n\n**Last Updated**: 2026-01-01\n\nText.\n';
+  const p = project(t, { guard: null, config: { timeZone: 'Europe/Warsaw' }, files: { '_docs/doc.md': text } });
+  const doc = path.join(p.root, '_docs/doc.md');
+  p.write('_docs/doc.md', `${text}More.\n`);
+  utimesSync(doc, MTIME, MTIME);
+
+  const run = p.stop();
+  assert.equal(readFileSync(doc, 'utf8'), '# Doc\n\n**Last Updated:** 2026-01-15 10:30 CET\n\nText.\nMore.\n');
+  assert.equal(statSync(doc).mtimeMs, MTIME.getTime());
+  assert.equal(run.status, 0, run.stderr);
+});
+
+// A limit (references/hooks.md): the gate stamps at the end of the turn, after the commit.
+test('Last Updated: a doc edited and committed in one turn has the old date in the commit, the new one uncommitted', (t) => {
+  const p = project(t, { guard: null, config: { timeZone: 'Europe/Warsaw' }, files: { '_docs/doc.md': LAST_UPDATED_DOC } });
+  const doc = path.join(p.root, '_docs/doc.md');
+  const edited = `${LAST_UPDATED_DOC}More.\n`;
+  p.write('_docs/doc.md', edited);
+  utimesSync(doc, MTIME, MTIME);
+  p.session.bash(() => git(p.root, 'commit', '-q', '-am', 'edit'));
+  assert.equal(git(p.root, 'status', '--short', '_docs'), '');
+
+  const run = p.stop();
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(git(p.root, 'show', 'HEAD:_docs/doc.md'), edited);
+  assert.equal(readFileSync(doc, 'utf8'), edited.replace('2000-01-01 00:00 CET', '2026-01-15 10:30 CET'));
+});
+
 test('a turn that only deletes a file runs the checks and records it as verified deleted', (t) => {
   const p = project(t, { guard: null, files: { 'src/old.ts': '1\n' } });
   p.session.bash(() => rmSync(path.join(p.root, 'src/old.ts')));
