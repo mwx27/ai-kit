@@ -3,7 +3,7 @@
 // (core/attribution.mjs), then stops; the plugin's real docs-check, then a guard that lives outside
 // the repo and passes or fails with whatever output the test hands it.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { COPY, PLUGIN_ROOT, agentSession, docsBaseline, escapeRegExp, eventLog, git, readJson, readLines, runHook, sessionPath, tmpRepo, writeDocsRule, writeFiles } from './helpers.mjs';
@@ -773,6 +773,16 @@ for (const [label, files, act, line] of [
     { '_docs/doc.md': dated('See `tools/k.js`.'), 'tools/k.js': '1\n' },
     (p) => p.session.bash(() => git(p.root, 'mv', 'tools', 'lib')),
     '_docs/doc.md:5  no such path: tools/k.js',
+  ],
+  [
+    'renaming a file a doc names, with an untracked nested repo in the project,',
+    { '_docs/doc.md': dated('See `src/x.ts`.'), 'src/x.ts': '1\n' },
+    (p) => {
+      p.editor('n/f.ts', '1\n');
+      git(path.join(p.root, 'n'), 'init', '-q');
+      p.session.bash(() => renameSync(path.join(p.root, 'src/x.ts'), path.join(p.root, 'src/y.ts')));
+    },
+    '_docs/doc.md:5  no such path: src/x.ts',
   ],
   [
     'renaming a heading another doc links to',

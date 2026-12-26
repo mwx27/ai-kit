@@ -18,10 +18,15 @@ const git = (root, args, input) =>
     stdio: ['pipe', 'pipe', 'ignore'],
   });
 
+/** A folder on disk, or a link to one. */
+const isFolder = (abs) => existsSync(abs) && statSync(abs).isDirectory();
+
 /**
  * Every path git status reports outside `excluded` (folder prefixes ending in `/`), each with the
  * hash of what is on disk — the working tree, not the index, because that is what the guard would
- * read. A path with nothing on disk (deleted, or the source of a rename) carries a null hash.
+ * read. A path with nothing on disk (deleted, the source of a rename, a dangling link) carries a
+ * null hash. A path that is a folder, or a link to one, is left out: git reports a nested repo, a
+ * worktree, a submodule or such a link as one path, and there is no content of it to hash.
  *
  * Returns null when git cannot answer at all: no repo, no binary, a broken object store. The
  * caller must pass on null rather than block, since it then knows nothing about the tree.
@@ -44,7 +49,11 @@ export function statusEntries(root, excluded = []) {
 
     // hash-object --stdin-paths is newline-delimited.
     const listed = [...paths].filter(
-      (file) => file && !file.includes('\n') && !excluded.some((prefix) => file.startsWith(prefix))
+      (file) =>
+        file &&
+        !file.includes('\n') &&
+        !excluded.some((prefix) => file.startsWith(prefix)) &&
+        !isFolder(path.join(root, file))
     );
     const onDisk = listed.filter((file) => existsSync(path.join(root, file)));
 
