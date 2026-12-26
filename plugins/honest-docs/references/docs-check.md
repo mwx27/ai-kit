@@ -124,11 +124,14 @@ that the absence is intended — that is the point of writing them down rather t
 
 ## Traps it already encodes
 
-Both of these produced false reports before they were handled, and both will bite a rewrite:
+Each of these produced false reports or hid a broken anchor before it was handled, and each will
+bite a rewrite:
 
 - **Anchor slugs keep the space where punctuation was.** GitHub deletes punctuation instead of
   replacing it, so `` ## Errors — `ApiError` `` becomes `#errors--apierror`, with two hyphens.
   Collapsing whitespace runs reports live anchors as broken.
+- **Anchors follow GitHub's headings.** Letters of every alphabet stay, percent-encoded in the link
+  or not; a repeated heading gets `-1`, `-2`; a `#` line in a fence or frontmatter is no heading.
 - **Links to paths with parentheses use the angle-bracket form** — `[x](<../app/(tabs)/index.tsx>)`,
   which is also what prettier writes. A pattern that stops at the first `)` reports those as missing.
 
