@@ -2,7 +2,7 @@
 // fails on its own when one thing in an otherwise clean tree is broken.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { loadConfig } from '../core/config.mjs';
@@ -232,6 +232,69 @@ test('paths: a specifier that resolves to nothing is still reported', (t) => {
   writeFiles(root, { 'src/types.d.ts': '', 'src/data.json': '{}' });
   edit(root, '_docs/features/alpha.md', (text) => `${text}\n\`src/types\`\n`);
   assertOnly(check(root), 'paths', '_docs/features/alpha.md:12  no such path: src/types');
+});
+
+/** The clean project with `file`, in a top-level folder of its own, committed, and alpha.md naming it on line 12. */
+function folderProject(t, file = 'tools/k.js') {
+  const project = cleanProject(t);
+  writeFiles(project.root, { [file]: '' });
+  edit(project.root, '_docs/features/alpha.md', (text) => `${text}\nSee \`${file}\`.\n`);
+  git(project.root, 'add', '-A');
+  git(project.root, 'commit', '-q', '-m', 'folder');
+  return project;
+}
+
+for (const [what, file, act] of [
+  ['renamed with git mv', 'tools/k.js', (root) => git(root, 'mv', 'tools', 'lib')],
+  ['renamed on disk only', 'tools/k.js', (root) => renameSync(path.join(root, 'tools'), path.join(root, 'lib'))],
+  ['deleted', 'tools/k.js', (root) => rmSync(path.join(root, 'tools'), { recursive: true })],
+  ['with a name outside ASCII, renamed', 'żółw/a.js', (root) => git(root, 'mv', 'żółw', 'lib')],
+]) {
+  test(`paths: a path in a top-level folder ${what} since the last commit`, (t) => {
+    const { root } = folderProject(t, file);
+    act(root);
+    assertOnly(check(root), 'paths', `_docs/features/alpha.md:12  no such path: ${file}`);
+  });
+}
+
+for (const [what, act] of [
+  [
+    'whose rename is committed',
+    (root) => {
+      git(root, 'mv', 'tools', 'lib');
+      git(root, 'commit', '-q', '-m', 'rename');
+    },
+  ],
+  [
+    'renamed and listed in absentByDesign',
+    (root) => {
+      git(root, 'mv', 'tools', 'lib');
+      writeFiles(root, { '.claude/honest-docs.json': JSON.stringify({ absentByDesign: ['tools'] }) });
+    },
+  ],
+  [
+    'renamed in a repo with no commit yet',
+    (root) => {
+      rmSync(path.join(root, '.git'), { recursive: true, force: true });
+      git(root, 'init', '-q', '-b', 'main');
+      git(root, 'add', '-A');
+      git(root, 'mv', 'tools', 'lib');
+    },
+  ],
+]) {
+  test(`paths: a path in a top-level folder ${what} is not reported`, (t) => {
+    const { root } = folderProject(t);
+    act(root);
+    const run = check(root);
+    assert.equal(run.status, 0, run.stderr);
+  });
+}
+
+test('paths: a first segment neither on disk nor in the last commit is not reported', (t) => {
+  const { root } = cleanProject(t);
+  edit(root, '_docs/features/alpha.md', (text) => `${text}\n\`application/json\`, \`gone/a.js\`.\n`);
+  const run = check(root);
+  assert.equal(run.status, 0, run.stderr);
 });
 
 for (const runner of ['pnpm', 'yarn', 'bun']) {

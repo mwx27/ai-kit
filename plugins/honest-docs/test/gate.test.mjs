@@ -769,6 +769,12 @@ for (const [label, files, act, line] of [
     '_docs/doc.md:5  no such path: hooks/useAnalytics',
   ],
   [
+    'renaming a whole top-level folder a doc names a path in',
+    { '_docs/doc.md': dated('See `tools/k.js`.'), 'tools/k.js': '1\n' },
+    (p) => p.session.bash(() => git(p.root, 'mv', 'tools', 'lib')),
+    '_docs/doc.md:5  no such path: tools/k.js',
+  ],
+  [
     'renaming a heading another doc links to',
     { '_docs/a.md': dated('See [setup](b.md#setup).'), '_docs/b.md': dated('## Setup') },
     (p) => p.write('_docs/b.md', dated('## Install')),

@@ -5,7 +5,7 @@ Markdown file the config's `scan` names that git tracks or would track — by de
 (`docsDir`, `_docs/`), `.claude/rules/`, `.claude/skills/`, `CLAUDE.md` and `README.md`: **does
 everything this text points at still exist?** Six checks ask that, a seventh, `updated`, that every
 doc carries the date line the Stop gate rewrites, and an eighth, `init`, that what
-`/honest-docs:init` wrote is current — file reads, regexes and three git calls, no dependencies, well
+`/honest-docs:init` wrote is current — file reads, regexes and four git calls, no dependencies, well
 under a second. Run from a terminal, it reports every problem and exits 1 on any. The Stop gate
 runs it with `--json` on every stop with changes to check, before the project's guard, and blocks
 only on a problem that is new and that the session caused ([`hooks.md`](hooks.md#what-blocks)).
@@ -141,10 +141,12 @@ bite a rewrite:
 
 Bare filenames (`store.ts`, `PascalCase.tsx`) are conventions or folder-relative prose, and checking
 them produced sixty false reports against a clean tree. Only tokens holding a `/` whose first
-segment exists at the root are treated as paths (then skipped if git ignores them, above), plus the root-level names listed in `rootFiles`
-(empty by default): a doc naming a root file that was never there is caught only when that name is
-on the list. One consequence: a bare `types/` in a table cell is not checked, because a single
-segment could belong to any folder.
+segment exists at the root, on disk or in the last commit, are treated as paths (then skipped if git
+ignores them, above), plus the root-level names listed in `rootFiles` (empty by default): a doc
+naming a root file that was never there is caught only when that name is on the list. One
+consequence: a bare `types/` in a table cell is not checked, because a single segment could belong
+to any folder. Once the rename or deletion of a top-level folder is committed, docs naming it pass,
+so one made and committed within a turn is not seen.
 
 Environment variable names were checked in an early version and dropped: code constants and worked
 examples are indistinguishable from real keys, and a check that cries wolf gets neutered.

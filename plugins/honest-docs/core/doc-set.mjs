@@ -29,6 +29,21 @@ export function listRepoFiles(root) {
   }
 }
 
+/** The names at the top level of the last commit; empty when git cannot answer or there is no commit. */
+export function lastCommitTopLevel(root) {
+  try {
+    return execFileSync('git', ['-C', root, 'ls-tree', '-z', '--name-only', 'HEAD'], {
+      encoding: 'utf8',
+      maxBuffer: 8 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    })
+      .split('\0')
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
 const trimSlash = (p) => p.replace(/\/+$/, '');
 
 /**

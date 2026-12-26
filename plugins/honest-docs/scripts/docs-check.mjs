@@ -12,7 +12,7 @@ import { existsSync, readFileSync, readlinkSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { ConfigError, loadConfig, projectRoot } from '../core/config.mjs';
 import { readCovers } from '../core/doc-covers.mjs';
-import { docSet, listRepoFiles } from '../core/doc-set.mjs';
+import { docSet, lastCommitTopLevel, listRepoFiles } from '../core/doc-set.mjs';
 import { ignoredByGit } from '../core/git-ignored.mjs';
 import { checkInit, listedRules, rulesSection } from '../core/init.mjs';
 import { LAST_UPDATED_LINE } from '../core/last-updated.mjs';
@@ -85,6 +85,12 @@ const docs = scanned.docs.map((doc) => join(ROOT, doc));
 
 /** File names in the repo, so a bare `store.ts:12` is known to name a file; without git none is. */
 const BASENAMES = new Set((LISTED ?? []).map((file) => file.slice(file.lastIndexOf('/') + 1)));
+
+/**
+ * A folder renamed or deleted since the last commit is gone from the disk, and the docs naming it are
+ * what must be reported: its name still makes a token a repo path.
+ */
+const COMMITTED_TOP_LEVEL = new Set(LISTED ? lastCommitTopLevel(ROOT) : []);
 
 /** The docs directly in `dir`, for the index: the same set, so an ignored page needs no entry. */
 const docsIn = (dir) =>
@@ -216,7 +222,8 @@ for (const doc of docs) {
       const head = token.split('/')[0];
       const isRootFile = ROOT_FILES.includes(token);
       // `./config.js`, `../utils`: import specifiers quoted in prose, not repo paths.
-      const isRepoPath = token.includes('/') && head !== '.' && head !== '..' && existsSync(join(ROOT, head));
+      const isRepoPath =
+        token.includes('/') && head !== '.' && head !== '..' && (existsSync(join(ROOT, head)) || COMMITTED_TOP_LEVEL.has(head));
       // Only with a line number: a bare `store.ts` alone is a convention (ROOT_FILES above), and
       // `localhost:8081` names no file in the repo.
       const isRepoFileName = lineSpec && !token.includes('/') && BASENAMES.has(token);
