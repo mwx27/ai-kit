@@ -2,7 +2,7 @@
 // tool call changed, recorded in the session's attributed.jsonl.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
@@ -174,6 +174,98 @@ test('Bash: git stash pop of a change to a doc is attributed (a documented limit
   assert.doesNotMatch(readFileSync(path.join(p.root, '_docs/doc.md'), 'utf8'), /Stashed/);
   p.session.bash(() => git(p.root, 'stash', 'pop', '-q'));
   assert.deepEqual(p.recorded(), [['Bash', '_docs/doc.md', false]]);
+});
+
+/** A repo in the folder `at`, holding `f.ts`: committed, or with `commit: false` in a repo with no commit. */
+function repoAt(at, { commit = true } = {}) {
+  mkdirSync(at, { recursive: true });
+  git(at, 'init', '-q', '-b', 'main');
+  writeFiles(at, { 'f.ts': '1\n' });
+  if (!commit) return;
+  git(at, 'add', '-A');
+  git(at, 'commit', '-q', '-m', 'nested');
+}
+
+/** The submodule `n`, committed in the project as it is in the repo it comes from. */
+function addSubmodule(p) {
+  const source = path.join(p.dir, 'source');
+  repoAt(source);
+  git(p.root, '-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', source, 'n');
+  git(p.root, 'commit', '-q', '-m', 'submodule');
+}
+
+// Each makes `n`, a folder git status lists as one path; `inside` is the file of its own the call changes.
+for (const { label, make, status, inside } of [
+  { label: 'an untracked nested repo', make: (p) => repoAt(path.join(p.root, 'n')), status: '?? n/', inside: 'n/f.ts' },
+  { label: 'an untracked nested repo with no commit', make: (p) => repoAt(path.join(p.root, 'n'), { commit: false }), status: '?? n/', inside: 'n/f.ts' },
+  { label: 'a worktree of the project', make: (p) => git(p.root, 'worktree', 'add', '-q', 'n'), status: '?? n/', inside: 'n/src/a.ts' },
+  {
+    label: 'an untracked link to a folder',
+    make: (p) => {
+      writeFiles(p.dir, { 'linked/f.ts': '1\n' });
+      symlinkSync(path.join(p.dir, 'linked'), path.join(p.root, 'n'), 'dir');
+    },
+    status: '?? n',
+    inside: 'n/f.ts',
+  },
+  {
+    label: 'a submodule with a changed file',
+    make: (p) => {
+      addSubmodule(p);
+      p.editor('n/f.ts', 'editor\n');
+    },
+    status: ' M n',
+    inside: 'n/f.ts',
+  },
+  {
+    label: 'a submodule on another commit',
+    make: (p) => {
+      addSubmodule(p);
+      p.editor('n/f.ts', 'editor\n');
+      git(path.join(p.root, 'n'), 'commit', '-q', '-am', 'another');
+    },
+    status: ' M n',
+    inside: 'n/f.ts',
+  },
+]) {
+  test(`Bash: beside ${label} the project's changes are recorded, those inside it are not (a documented limit)`, (t) => {
+    const p = project(t);
+    try {
+      make(p);
+    } catch (error) {
+      // Windows without Developer Mode or admin rights may not create symlinks.
+      if (error.code !== 'EPERM' || error.syscall !== 'symlink') throw error;
+      t.skip(`symlinkSync: ${error.message}`);
+      return;
+    }
+    assert.ok(git(p.root, 'status', '--porcelain=v1', '--untracked-files=all').split('\n').includes(status));
+    p.session.bash(() => {
+      p.editor('src/a.ts', '2\n');
+      rmSync(path.join(p.root, 'src/gone.ts'));
+      p.editor(inside, 'agent\n');
+    });
+    assert.deepEqual(p.recorded(), [
+      ['Bash', 'src/a.ts', false],
+      ['Bash', 'src/gone.ts', true],
+    ]);
+  });
+}
+
+test('Bash: a nested repo made within the call is not recorded, a change beside it is', (t) => {
+  const p = project(t);
+  p.session.bash(() => {
+    repoAt(path.join(p.root, 'n'));
+    p.editor('src/a.ts', '2\n');
+  });
+  assert.deepEqual(p.recorded(), [['Bash', 'src/a.ts', false]]);
+});
+
+test('Bash: a changed submodule whose folder the call deletes is recorded as deleted', (t) => {
+  const p = project(t);
+  addSubmodule(p);
+  p.editor('n/f.ts', 'editor\n');
+  p.session.bash(() => rmSync(path.join(p.root, 'n'), { recursive: true, force: true }));
+  assert.deepEqual(p.recorded(), [['Bash', 'n', true]]);
 });
 
 test('parallel appends: 8 processes of 200 lines each, all 1,600 readable', async (t) => {
