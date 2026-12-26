@@ -6,9 +6,9 @@ Your agent reads the docs. Make sure they're not lying. A plugin that keeps a pr
 - When the agent changes a doc, it updates the doc's `**Last Updated:**` date to when the file actually changed. Docs you edit by hand keep their old date.
 - When the agent changes code that a doc lists under `covers:`, it tells the agent to re-read that doc ([below](#link-a-doc-to-its-code)).
 
-Whether a sentence is still true is something only a reader can judge: you, or the audit.
+Whether a sentence is still true is something only a reader can judge: you, or the agent when you run `/honest-docs:docs-audit`. The audit reads docs against the code and fixes what is false; [Commands](#commands) says what else it changes.
 
-The checks are installed into the project and committed with it, so they run for everyone who works on it, at the version in the repo. It needs `node` and `git` on the PATH.
+The checks are installed into the project and committed with it, so they run for everyone who works on it, at the version in the repo. It needs `node` 18 or later and `git` on the PATH.
 
 ## Setup
 
@@ -35,6 +35,8 @@ The checks are installed into the project and committed with it, so they run for
 4. Run `/honest-docs:init`. It first asks which folder holds the docs about your code; [`references/docs-folder.md`](references/docs-folder.md) explains the choice and how to move the docs later. It ends by listing every file it wrote and saying how many docs problems the check finds; they do not block, but are worth fixing.
 
 5. Commit what it wrote: `.claude/honest-docs/`, `.claude/settings.json` and the rest of its list. init ends by suggesting the commit, in the style of your repo's history; it never commits on its own.
+
+Start Claude Code at the root of the repository. In a session started in a parent folder or a subfolder it does not read the project's hooks, so the checks do not run.
 
 After a plugin update, the next session opens with a notice to run `/honest-docs:update`; run it and commit again. A teammate needs no setup beyond pulling: the checks run from the repo. The plugin adds the notice and the `/honest-docs:` commands.
 
@@ -86,10 +88,19 @@ To have the end-of-turn check also run your own checks, name the command in `.cl
 
 The end-of-turn check calls it with `--changed` and the files the agent changed, after the docs check; a non-zero exit means it failed. [`references/guard.md`](references/guard.md) has an example script. What the command must do, and every other setting, is in [`references/hooks.md`](references/hooks.md) and [`core/config.mjs`](core/config.mjs).
 
+## Uninstall
+
+Disabling or uninstalling the plugin does not stop the checks: they are in the project, and run for everyone who works on it. To take them out, undo [what init wrote](#what-init-writes):
+
+1. In `.claude/settings.json`, delete every hook that runs a script from `.claude/honest-docs/`. Do this first: a hook whose script is gone fails each time it runs.
+2. Delete `.claude/honest-docs/`, `.claude/honest-docs-state/`, `.claude/honest-docs.json` and `.claude/rules/docs.md`.
+3. In `CLAUDE.md`, delete the two passages, the line listing the docs rule, and the headings `## honest-docs` and `## Rules` if nothing else is left under them. In `.prettierignore`, delete the entries for the honest-docs folders.
+4. Delete the plugin's entry from `enabledPlugins` in `.claude/settings.json`, and commit. If no other project uses the plugin, uninstall it too.
+
+The Last Updated lines stay in your docs, and nothing updates them any more: delete them, or they go out of date.
+
 ## Limitations
 
 The end-of-turn check tracks which files the agent changed, not which lines. If you edit by hand a file the agent has already changed in the session, or two agents work on the same files, it counts those edits as the agent's. The full list of such cases is in [`references/hooks.md`](references/hooks.md#limits).
-
-Disabling or uninstalling the plugin does not stop the checks: their hooks are in the project's `.claude/settings.json`, and run until you remove them there.
 
 Changes are in [`CHANGELOG.md`](CHANGELOG.md).
