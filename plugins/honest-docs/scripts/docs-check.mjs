@@ -138,8 +138,14 @@ const resolvesAsSpecifier = (token) =>
  * The `run` form of each package manager. Bare `yarn x` and `pnpm x` also run a dependency's binary
  * (`yarn tsc`), so a name missing from `scripts` there is no error, and they are not checked
  * (references/docs-check.md has the cost).
+ *
+ * A dot belongs to the name only with more of the name after it: a full stop ends the sentence. A
+ * name followed by `*` or `.*` is a pattern (`build:*`) and is skipped. So is a name in capitals only,
+ * a placeholder: a doc explaining the command writes `npm run X`, and until 0.2.4 no capital was read,
+ * so such docs passed.
  */
-const RUN_SCRIPT = /\b(npm|pnpm|yarn|bun) run ([a-z0-9:_-]+)(\*?)/g;
+const RUN_SCRIPT = /\b(npm|pnpm|yarn|bun) run ([\w:-]+(?:\.[\w:-]+)*)(\.?\*)?/g;
+const PLACEHOLDER = /^[A-Z][A-Z0-9_-]*$/;
 
 /*
  * A line number moves with every edit of the file, so a doc pointing at one rots fast and in
@@ -224,7 +230,7 @@ for (const doc of docs) {
 
     for (const m of text.matchAll(RUN_SCRIPT)) {
       const [, , name, glob] = m;
-      if (glob || ABSENT_SCRIPTS.includes(name) || pkg?.scripts?.[name]) continue;
+      if (glob || PLACEHOLDER.test(name) || ABSENT_SCRIPTS.includes(name) || pkg?.scripts?.[name]) continue;
       report('scripts', rel, line, pkg ? `no npm script: ${name}` : `no npm script: ${name} — no package.json`, {
         related: ['package.json'],
       });

@@ -10,8 +10,31 @@ import { docSet } from './doc-set.mjs';
 
 const escapeRe = (c) => (/[.+^${}()|[\]\\]/.test(c) ? `\\${c}` : c);
 
-/** Glob → RegExp for repo-relative POSIX paths, anchored at the root: **, *, ?, {a,b}. */
-export function globToRegExp(glob) {
+/** The globs a glob with braces stands for, one per option, nested ones included. A brace without its pair stays. */
+function expandBraces(glob) {
+  for (let open = glob.indexOf('{'); open !== -1; open = glob.indexOf('{', open + 1)) {
+    const options = [];
+    let depth = 0;
+    let start = open + 1;
+    for (let i = open; i < glob.length; i++) {
+      const c = glob[i];
+      if (c === '{') depth++;
+      else if (c === '}') depth--;
+      if (depth === 0 || (depth === 1 && c === ',')) {
+        options.push(glob.slice(start, i));
+        start = i + 1;
+      }
+      if (depth === 0) {
+        const tails = expandBraces(glob.slice(start));
+        return options.flatMap(expandBraces).flatMap((option) => tails.map((tail) => glob.slice(0, open) + option + tail));
+      }
+    }
+  }
+  return [glob];
+}
+
+/** A glob without braces as the source of a RegExp; a brace still in it is a literal character. */
+function globSource(glob) {
   let re = '';
   for (let i = 0; i < glob.length; i++) {
     const c = glob[i];
@@ -23,16 +46,18 @@ export function globToRegExp(glob) {
       re += '[^/]*';
     } else if (c === '?') {
       re += '[^/]';
-    } else if (c === '{' && glob.indexOf('}', i) !== -1) {
-      const end = glob.indexOf('}', i);
-      const options = glob.slice(i + 1, end).split(',');
-      re += `(?:${options.map((opt) => [...opt].map(escapeRe).join('')).join('|')})`;
-      i = end;
     } else {
       re += escapeRe(c);
     }
   }
-  return new RegExp(`^${re}$`);
+  return re;
+}
+
+// Glob → RegExp for repo-relative POSIX paths, anchored at the root: **, *, ?, {a,b}. An option in
+// braces may hold any of them, braces included, and means what it would written out in its place:
+// `{src/**,lib}/x.ts` is `src/**/x.ts` or `lib/x.ts`. A brace without its pair is literal.
+export function globToRegExp(glob) {
+  return new RegExp(`^(?:${expandBraces(glob).map(globSource).join('|')})$`);
 }
 
 /** The `covers:` list out of a doc's YAML frontmatter. Only the one key is needed, so no YAML parser. */
