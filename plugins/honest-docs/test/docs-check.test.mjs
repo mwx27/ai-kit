@@ -102,6 +102,73 @@ test('links: a missing path listed in absentByDesign is accepted', (t) => {
   assert.equal(check(root).status, 0);
 });
 
+/** The clean project with files to link to, and `added` as the lines from 12 on of alpha.md, two folders deep. */
+function linkProject(t, added) {
+  const project = cleanProject(t);
+  writeFiles(project.root, { 'README.md': '# Fixture\n', 'src/my file.md': '', 'src/żółw.md': '', 'src/100%.md': '' });
+  edit(project.root, '_docs/features/alpha.md', (text) => `${text}\n${added}\n`);
+  return project;
+}
+
+for (const [what, added] of [
+  ['a space as %20', '[x](../../src/my%20file.md)'],
+  ['a name outside ASCII, percent-encoded', `[x](../../src/${encodeURIComponent('żółw')}.md)`],
+  ['an escape that cannot be decoded, as written', '[x](../../src/100%.md)'],
+  ['a file from the repo root', '[x](/README.md)'],
+  ['a folder from the repo root', '[x](/_docs/)'],
+  ['another host, without the protocol', '[x](//example.com/x)'],
+  ['an example in a code block', '```md\n[x](gone.md)\n```'],
+  ['an example definition in a code block', '```md\n[r]: gone.md\n```'],
+  ['an example in a code block in a list', '- item\n\n  ```md\n  [x](gone.md)\n  ```'],
+  ['an example definition in a code block in a list', '- item\n\n  ```md\n  [r]: gone.md\n  ```'],
+  ['a title in double quotes', '[x](../tools/beta.md "title")'],
+  ['a title in single quotes', "[x](../tools/beta.md 'title')"],
+  ['a title in parentheses', '[x](../tools/beta.md (title))'],
+  ['a title after the angle-bracket form', '[x](<../../src/my file.md> "title")'],
+  ['a definition with a title', '[ok]: ../tools/beta.md "title"'],
+  ['a definition of a web address', '[web]: https://example.com/x'],
+  ['a comment written as a definition', '[//]: # (a comment)'],
+  ['a footnote', '[^1]: footnote.md'],
+  ['prose after a label', '[note]: several words of prose'],
+  ['brackets with no definition', 'arr[a][b] and [x][undefined]'],
+  ['a definition in a code span', '`[r]: gone.md`'],
+]) {
+  test(`links: ${what} is no problem`, (t) => {
+    const { root } = linkProject(t, added);
+    const run = check(root);
+    assert.equal(run.status, 0, run.stderr);
+  });
+}
+
+for (const [what, added, target, line = 12] of [
+  ['from the repo root', '[x](/gone.md)', '/gone.md'],
+  ['with a space as %20', '[x](gone%20x.md)', 'gone%20x.md'],
+  ['with a title in double quotes', String.raw`[x](gone.md "a \"title\"")`, 'gone.md'],
+  ['with a title in single quotes', "[x](gone.md 'title')", 'gone.md'],
+  ['with a title in parentheses', '[x](gone.md (title))', 'gone.md'],
+  ['in angle brackets with a title', '[x](<gone file.md> "title")', 'gone file.md'],
+  ['of an image with a title', '![x](gone.png "title")', 'gone.png'],
+  ['in a definition, once however often it is used', '[a][r] and [b][r]\n\n[r]: gone.md', 'gone.md', 14],
+  ['in a definition in angle brackets with a title', '[a][r]\n\n[r]: <gone file.md> "title"', 'gone file.md', 14],
+  ['in a definition whose label is a code span', '[`r`]: gone.md', 'gone.md'],
+  ['in a definition with a CRLF line ending', '[r]: gone.md\r', 'gone.md'],
+]) {
+  test(`links: a missing target ${what} is reported as written`, (t) => {
+    const { root } = linkProject(t, added);
+    assertOnly(check(root), 'links', `_docs/features/alpha.md:${line}  no such file: ${target}`);
+  });
+}
+
+test('anchors: a definition with a heading that does not exist', (t) => {
+  const { root } = linkProject(t, '[r]: ../tools/beta.md#nope');
+  assertOnly(check(root), 'anchors', '_docs/features/alpha.md:12  no heading "#nope" in ../tools/beta.md');
+});
+
+test('scripts: a missing script in a code block is reported, where a link is not', (t) => {
+  const { root } = linkProject(t, '```bash\n[x](gone.md)\nnpm run nope\n```');
+  assertOnly(check(root), 'scripts', '_docs/features/alpha.md:14  no npm script: nope');
+});
+
 test('anchors: a link to a heading that does not exist', (t) => {
   const { root } = cleanProject(t);
   edit(root, '_docs/features/alpha.md', (text) => text.replace('#details', '#nope'));
@@ -632,6 +699,15 @@ test('--json lists every finding with check, file, line, message, target and rel
   assert.equal(text.status, 1);
   for (const f of problems) assert.ok(text.stderr.includes(`\n    ${f.file}${f.line ? `:${f.line}` : ''}  ${f.message}\n`), f.message);
   assert.match(text.stderr, new RegExp(`^docs-check: ${problems.length} problem\\(s\\) in 7 files$`, 'm'));
+});
+
+test('--json: a links finding names the decoded path from the repo root', (t) => {
+  const { root } = linkProject(t, '[x](/gone.md)\n[x](gone%20x.md)');
+  const paths = jsonProblems(checkJson(root)).map(({ target, related }) => ({ target, related }));
+  assert.deepEqual(paths, [
+    { target: 'gone.md', related: ['gone.md'] },
+    { target: '_docs/features/gone x.md', related: ['_docs/features/gone x.md'] },
+  ]);
 });
 
 test('related: a missing heading names the page that should hold it', (t) => {

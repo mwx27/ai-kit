@@ -25,7 +25,7 @@ as pointers, and a rule linked only there is still missing from the index.
 
 | Check     | What must hold                                                                                                                                                                                                                                   |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `links`   | every relative markdown link resolves to a file                                                                                                                                                                                                  |
+| `links`   | every markdown link to a file, relative or from the repo root (`/x`), inline or a `[ref]: …` definition, resolves                                                                                                                                |
 | `anchors` | every `#anchor` into a scanned page matches a heading in that page, and no link ends in a line anchor (`#L12`, `#L12-L30`)                                                                                                                       |
 | `paths`   | every backticked repo path exists on disk, as written or as a JS/TS import specifier, and carries no line number (below)                                                                                                                         |
 | `scripts` | every `npm run X`, `pnpm run X`, `yarn run X` and `bun run X` names a script in `package.json`                                                                                                                                                   |
@@ -146,6 +146,9 @@ segment could belong to any folder.
 
 Environment variable names were checked in an early version and dropped: code constants and worked
 examples are indistinguishable from real keys, and a check that cries wolf gets neutered.
+
+A link in a code block is an example and is not followed, while paths and `run` names there are
+checked. A `[a][ref]` with no definition is plain text on GitHub and is not reported.
 
 ## What it cannot catch
 

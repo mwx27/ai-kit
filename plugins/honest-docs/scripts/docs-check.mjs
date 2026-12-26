@@ -17,7 +17,7 @@ import { ignoredByGit } from '../core/git-ignored.mjs';
 import { checkInit, listedRules, rulesSection } from '../core/init.mjs';
 import { LAST_UPDATED_LINE } from '../core/last-updated.mjs';
 import { logEvent } from '../core/log.mjs';
-import { headingAnchors } from '../core/markdown.mjs';
+import { headingAnchors, lineKinds } from '../core/markdown.mjs';
 import { posixPath } from '../core/posix-path.mjs';
 import { SPECIFIER_EXTENSIONS } from '../core/problems.mjs';
 
@@ -94,14 +94,35 @@ const docsIn = (dir) =>
 
 const headings = new Map(docs.map((doc) => [doc, headingAnchors(readFileSync(doc, 'utf8'))]));
 
-/** A link's anchor as the browser reads it, or as written when it cannot be decoded. */
-const decoded = (anchor) => {
+/** A link's path or anchor as the browser reads it, or as written when it cannot be decoded. */
+const decoded = (part) => {
   try {
-    return decodeURIComponent(anchor);
+    return decodeURIComponent(part);
   } catch {
-    return anchor;
+    return part;
   }
 };
+
+const LINK_TITLE = /(?:\s+(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\([^()]*\)))?\s*/.source;
+/*
+ * The angle-bracket form is what prettier writes for a path holding parentheses; a pattern that
+ * stops at the first ")" reports `app/(tabs)/index.tsx` as missing.
+ */
+const INLINE_LINK = new RegExp(/\]\(\s*(?:<([^>]+)>|([^()\s]*(?:\([^()]*\)[^()\s]*)*))/.source + LINK_TITLE + /\)/.source, 'g');
+/** `[label]: target`. A label starting with `^` is a footnote's, whose text is no target. */
+const LINK_DEFINITION = new RegExp(/^\s*\[(?!\^|\s*\])(?:[^[\]\\]|\\.)+\]:\s*(?:<([^>]+)>|([^\s<]\S*))/.source + LINK_TITLE + '$');
+
+/**
+ * The link targets on a line of text, as written. A definition is read where it stands and a
+ * `[a][ref]` use is not: without a definition GitHub shows it as plain text, so it is no broken link.
+ */
+function linkTargets(text) {
+  const definition = text.match(LINK_DEFINITION);
+  // Code spans are blanked first, so a link quoted as an example is not followed.
+  const prose = text.replace(/`[^`\n]*`/g, (span) => ' '.repeat(span.length));
+  const links = definition ? [definition] : [...prose.matchAll(INLINE_LINK)];
+  return links.map((m) => (m[1] ?? m[2]).trim());
+}
 
 // Not every project has one; then every script a doc runs is reported, and none is no problem.
 const pkg = existsSync(join(ROOT, 'package.json')) ? JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) : null;
@@ -131,6 +152,7 @@ const lineNumber = (kind, token) => `line number in a ${kind}: ${token} — name
 for (const doc of docs) {
   const rel = posixPath(relative(ROOT, doc));
   const lines = readFileSync(doc, 'utf8').split('\n');
+  const kinds = lineKinds(lines);
 
   /*
    * The guard gate only rewrites a date line that is already there, and the docs rule that asks for
@@ -154,17 +176,12 @@ for (const doc of docs) {
   lines.forEach((text, i) => {
     const line = i + 1;
 
-    /*
-     * Code spans are blanked first, so a link quoted as an example is not followed. The
-     * angle-bracket form is what prettier writes for a path holding parentheses; a pattern that
-     * stops at the first ")" reports `app/(tabs)/index.tsx` as missing.
-     */
-    const prose = text.replace(/`[^`\n]*`/g, (span) => ' '.repeat(span.length));
-    for (const m of prose.matchAll(/\]\((?:<([^>]+)>|([^()\s]*(?:\([^()]*\)[^()\s]*)*))\)/g)) {
-      const raw = (m[1] ?? m[2] ?? '').trim();
-      if (!raw || /^(https?:|mailto:)/.test(raw)) continue;
+    // In a code block a link is an example, shown as text; the paths and scripts there are checked below.
+    for (const raw of kinds[i] === 'fence' ? [] : linkTargets(text)) {
+      // `//host/x` is another site; `/x` is a file from the repo root.
+      if (!raw || /^(https?:|mailto:|\/\/)/.test(raw)) continue;
       const [target, anchor] = raw.split('#');
-      const file = target ? resolve(dirname(doc), target) : doc;
+      const file = target ? resolve(target.startsWith('/') ? ROOT : dirname(doc), `./${decoded(target)}`) : doc;
       const targetPath = posixPath(relative(ROOT, file)) + (target.endsWith('/') ? '/' : '');
       if (target && !existsSync(file)) {
         if (!isAbsentByDesign(targetPath))
