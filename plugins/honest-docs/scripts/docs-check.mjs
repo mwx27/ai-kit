@@ -181,7 +181,7 @@ for (const doc of docs) {
         0,
         dated === 0
           ? 'no **Last Updated:** line — add one under the H1, any date; the guard gate sets it'
-          : `${dated} lines start with **Last Updated:**, expected one`
+          : `${dated} Last Updated lines, expected one`
       );
   }
 

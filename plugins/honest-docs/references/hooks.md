@@ -213,10 +213,11 @@ An example to adapt rather than copy: [`guard.md`](guard.md).
 check that carries a `**Last Updated:**` line gets it rewritten to the file's mtime, as
 `2026-10-07 14:05 CEST`, in the zone `timeZone` names (the system's by default;
 `.claude/honest-docs/core/last-updated.mjs`), and is rehashed, so `verified` holds the stamped
-content and the next stop does not read the stamp as a fresh edit. A doc only the user changed is
-not stamped, nor one edited and committed with no agent turn in between. A doc with no date line is
-never stamped, which is why docs-check requires one ([`docs-check.md`](docs-check.md)) and
-`/honest-docs:init` adds one, dated by the doc's last commit, to each doc that lacks it.
+content and the next stop does not read the stamp as a fresh edit. A line written
+`**Last Updated**:` is rewritten in the usual form. A doc only the user changed is not stamped, nor
+one edited and committed with no agent turn in between. A doc with no date line is never stamped,
+which is why docs-check requires one ([`docs-check.md`](docs-check.md)) and `/honest-docs:init` adds
+one, dated by the doc's last commit, to each doc that lacks it.
 
 **The date comes from mtime, not the clock, and the write puts the mtime back**, because `verified`
 is per session: two sessions that both stamp a doc compute the same line, and the second writes
@@ -268,6 +269,8 @@ echo "{\"session_id\":\"manual\",\"cwd\":\"$PWD\"}" | node .claude/honest-docs/h
   _(observed, November 2026)_.
 - **A change committed in the same Bash call is not attributed.** A path clean before the call
   and as in `HEAD` after it did not move between the two trees, so a doc it breaks does not block.
+- **A doc edited and committed within one turn is committed with its old date.** The gate stamps at
+  the end of the turn, so the new date is left as an uncommitted change.
 - **What a Bash call changes inside a nested repo, a worktree, a submodule or a linked folder outside
   the project is not attributed**: git reports the folder as one path. The rest of the project is.
 - **`git pull` and `git checkout` attribute nothing**: on a clean tree they change no dirty path.

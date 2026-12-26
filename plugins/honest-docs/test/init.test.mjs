@@ -415,6 +415,15 @@ test('no Last Updated line added in an undated folder, to an ignored file, or to
   assert.equal(read(root, '_docs/twice.md'), twice);
 });
 
+test('a doc whose date line has the colon outside the bold is left as it is', (t) => {
+  const text = '# A\n\n**Last Updated**: 2026-01-01\n\nBody.\n';
+  const { root } = tmpRepo(t, { 'CLAUDE.md': after(), '_docs/a.md': text });
+  const run = init(root);
+  assert.equal(run.status, 0, run.stderr);
+  assert.doesNotMatch(run.stdout, /added/);
+  assert.equal(read(root, '_docs/a.md'), text);
+});
+
 test('a doc without an H1 is left alone, with a warning naming it', (t) => {
   const text = '---\ncovers:\n  - x\n---\n\n## Not a title\n\n```sh\n# a comment\n```\n';
   const { root } = tmpRepo(t, { 'CLAUDE.md': after(), '_docs/a.md': text });
