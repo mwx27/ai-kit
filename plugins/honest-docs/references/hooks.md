@@ -215,9 +215,17 @@ check that carries a `**Last Updated:**` line gets it rewritten to the file's mt
 `.claude/honest-docs/core/last-updated.mjs`), and is rehashed, so `verified` holds the stamped
 content and the next stop does not read the stamp as a fresh edit. A line written
 `**Last Updated**:` is rewritten in the usual form. A doc only the user changed is not stamped, nor
-one edited and committed with no agent turn in between. A doc with no date line is never stamped,
-which is why docs-check requires one ([`docs-check.md`](docs-check.md)) and `/honest-docs:init` adds
-one, dated by the doc's last commit, to each doc that lacks it.
+one edited and committed with no agent turn in between.
+
+A doc in the docs folder with no line gets one the same way, unless it is in an `undated` folder:
+under its H1, or below the frontmatter when it has no H1, or as its first line when it has neither.
+Nothing else adds the line, so a doc no agent has edited may have none.
+
+**`"lastUpdated": false` in `.claude/honest-docs.json` turns the line off**: the gate writes none and
+docs-check does not look at it. The docs rule tells the agent about the line, so run
+`/honest-docs:update` after changing the switch either way; until then docs-check reports the rule
+under `init`. Lines already in the docs stay, with a date nothing updates: init and update name the
+docs that have one, for the agent to ask the user whether to delete them.
 
 **The date comes from mtime, not the clock, and the write puts the mtime back**, because `verified`
 is per session: two sessions that both stamp a doc compute the same line, and the second writes
@@ -269,8 +277,9 @@ echo "{\"session_id\":\"manual\",\"cwd\":\"$PWD\"}" | node .claude/honest-docs/h
   _(observed, November 2026)_.
 - **A change committed in the same Bash call is not attributed.** A path clean before the call
   and as in `HEAD` after it did not move between the two trees, so a doc it breaks does not block.
-- **A doc edited and committed within one turn is committed with its old date.** The gate stamps at
-  the end of the turn, so the new date is left as an uncommitted change.
+- **A doc edited and committed within one turn is committed with its old date**, or with none if it
+  had no line. The gate stamps at the end of the turn, so the new date is left as an uncommitted
+  change. With `lastUpdated` off there is no date to miss.
 - **What a Bash call changes inside a nested repo, a worktree, a submodule or a linked folder outside
   the project is not attributed**: git reports the folder as one path. The rest of the project is.
 - **`git pull` and `git checkout` attribute nothing**: on a clean tree they change no dirty path.

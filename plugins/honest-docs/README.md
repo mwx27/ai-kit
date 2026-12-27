@@ -3,7 +3,7 @@
 Your agent reads the docs. Make sure they're not lying. A plugin that keeps a project's docs and agent rules in step with its code:
 
 - At the end of every turn in which the agent changed something, it checks the docs, then runs your project's own check script on the changed files. If the agent's changes broke a doc or fail the script, the agent has to fix them before handing back. Problems that were there before the session, or that came from someone else's edits, do not block; it tells you about new ones. It gives up after three identical failures rather than looping.
-- When the agent changes a doc, it updates the doc's `**Last Updated:**` date to when the file actually changed. Docs you edit by hand keep their old date.
+- When the agent changes a doc, it adds a `**Last Updated:**` line to it, or updates the one there, with the time the file actually changed. Docs you edit by hand keep their old date. You can [turn this off](#turn-off-the-last-updated-line-optional).
 - When the agent changes code that a doc lists under `covers:`, it tells the agent to re-read that doc ([below](#link-a-doc-to-its-code)).
 
 Whether a sentence is still true is something only a reader can judge: you, or the agent when you run `/honest-docs:docs-audit`. The audit reads docs against the code and fixes what is false; [Commands](#commands) says what else it changes.
@@ -49,7 +49,6 @@ The docs rule is the plugin's and is rewritten on every `init` and `update`. Rul
 - `.claude/rules/docs.md`: the docs rule.
 - `.claude/honest-docs.json`: a starter config.
 - `CLAUDE.md`: two short passages, and a line listing the docs rule under `## Rules`. One passage tells the agent to fix docs its change made false, the other to read files only with the Read tool. If there is no `CLAUDE.md`, init creates it; beside an `AGENTS.md` it starts with `@AGENTS.md`, so Claude Code keeps reading that file.
-- A Last Updated line in each doc that has none.
 - `.prettierignore`: entries for the honest-docs folders, only if the file already exists and does not cover them.
 
 The checks keep their working files in `.claude/honest-docs-state/`, which git ignores without an entry in your `.gitignore`.
@@ -87,6 +86,10 @@ To have the end-of-turn check also run your own checks, name the command in `.cl
 ```
 
 The end-of-turn check calls it with `--changed` and the files the agent changed, after the docs check; a non-zero exit means it failed. [`references/guard.md`](references/guard.md) has an example script. What the command must do, and every other setting, is in [`references/hooks.md`](references/hooks.md) and [`core/config.mjs`](core/config.mjs).
+
+## Turn off the Last Updated line (optional)
+
+Add `"lastUpdated": false` to `.claude/honest-docs.json`, then run `/honest-docs:update`, which rewrites the docs rule to match. If some docs still have the line, the agent asks whether to delete it, since nothing updates it any more.
 
 ## Uninstall
 

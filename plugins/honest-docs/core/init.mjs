@@ -1,7 +1,8 @@
 // What /honest-docs:init and /honest-docs:update write into a project besides the copy and the hooks
 // (core/install.mjs), and the check docs-check runs on it.
 //
-//   .claude/rules/docs.md   templates/docs.md with the config's docsDir and index.file filled in;
+//   .claude/rules/docs.md   templates/docs.md with the config's docsDir and index.file filled in, and
+//                           its Last Updated paragraph left out when `lastUpdated` is false;
 //                           the plugin is its only author, so it is overwritten, and its last line
 //                           stamps the plugin version. The check compares the rest of the text, not
 //                           the stamp, so an update that leaves the rule alone does not fail it
@@ -28,13 +29,9 @@
 // it names, is replaced by the current one, so a changed docsDir reaches it; a line in other words
 // is the project's, left untouched, with a note saying so.
 //
-// Every doc in docsDir without a `**Last Updated:**` line gets one under its H1, dated by the author
-// date of its last commit — a rebase moves the committer date, not when the text was written — or
-// its mtime when it has none, so docs-check's `updated` passes on docs written before the plugin.
-// The file's mtime is set to that date: the Stop gate restamps a changed doc from its mtime, and
-// then writes the same line. Skipped, as docs-check skips them: the `undated` folders and files git
-// ignores. A doc with no H1 is left alone with a warning; one with two or more such lines too, and
-// docs-check reports it.
+// No doc in docsDir is written to: the Stop gate adds the Last Updated line (core/last-updated.mjs),
+// and init says so in a note. With `lastUpdated` false, init and update name the docs in docsDir that still carry a
+// line in a `next:` line, since nothing updates it and only the user can say whether it goes.
 //
 // Without index.file, init creates it, and update reports it missing: there someone removed it. A
 // CLAUDE.md init creates beside an AGENTS.md opens with `@AGENTS.md`, since Claude Code reads
@@ -48,14 +45,12 @@
 // Two things init warns about and does not stop for: a docsDir the config names that does not exist,
 // naming the folders that do hold .md files; and a file it maintains that git ignores, which nobody
 // else gets. A docsDir that comes with the config this run writes gets a note instead: it is new.
-import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { CONFIG_FILE, COPY_DIR } from './config.mjs';
 import { docSet } from './doc-set.mjs';
-import { LAST_UPDATED_LINE, lastUpdatedLine } from './last-updated.mjs';
+import { LAST_UPDATED_LINE, keepsDate } from './last-updated.mjs';
 import { PLUGIN_ROOT, pluginVersion } from './log.mjs';
-import { lineKinds } from './markdown.mjs';
 import { posixPath } from './posix-path.mjs';
 import { MANIFEST } from './version.mjs';
 
@@ -106,8 +101,10 @@ export function findFragment(text, versions) {
   );
 }
 
+/** The rule as the config makes it; the `{{#lastUpdated}}` block goes, blank line included, when the switch is off. */
 export function renderDocsRule(config) {
   return readFileSync(path.join(TEMPLATES, 'docs.md'), 'utf8')
+    .replace(/\{\{#lastUpdated\}\}\r?\n([\s\S]*?)\{\{\/lastUpdated\}\}\r?\n/, config.lastUpdated ? '$1' : '')
     .replaceAll('{{docsDir}}', config.docsDir)
     .replaceAll('{{indexFile}}', config.index.file)
     .replaceAll('{{version}}', pluginVersion());
@@ -198,55 +195,11 @@ function missingDocsDirWarning(root, config) {
   );
 }
 
-/** The author date of `file`'s last commit, or null for a file with no history (or no git). */
-function lastCommitDate(root, file) {
-  try {
-    const seconds = execFileSync('git', ['-C', root, 'log', '-1', '--format=%at', '--', file], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-    return seconds ? new Date(Number(seconds) * 1000) : null;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * `text` with `line` under its H1 and a blank line on either side, or null when it has no H1. A `#`
- * line in frontmatter or a code fence is not one.
- */
-function underH1(text, line) {
-  const lines = text.split('\n');
-  const kinds = lineKinds(lines);
-  const h1 = lines.findIndex((l, i) => kinds[i] === 'text' && /^# /.test(l));
-  if (h1 === -1) return null;
-  const rest = lines.slice(h1 + 1);
-  while (rest.length > 0 && rest[0].trim() === '') rest.shift();
-  return [...lines.slice(0, h1 + 1), '', line, '', ...rest].join('\n');
-}
-
-/** Writes (with the mtime to set), notes and warnings for the docs in docsDir with no date line. */
-function datedDocs(root, config) {
-  const undated = config.undated.map((dir) => `${dir.replace(/\/+$/, '')}/`);
-  const writes = [];
-  const notes = [];
-  const warnings = [];
-  for (const file of docSet(root, config, { dirs: [config.docsDir], files: [] }).docs) {
-    if (undated.some((dir) => file.startsWith(dir))) continue;
-    const text = readFileSync(path.join(root, file), 'utf8');
-    if (text.split('\n').some((l) => LAST_UPDATED_LINE.test(l))) continue;
-    const date = lastCommitDate(root, file) ?? statSync(path.join(root, file)).mtime;
-    const line = lastUpdatedLine(date, config.timeZone);
-    const dated = underH1(text, line);
-    if (dated === null) {
-      warnings.push(`${file} has no H1, so init added no **Last Updated:** line; add one under its title.`);
-      continue;
-    }
-    writes.push({ file, text: dated, mtime: date });
-    notes.push(`added ${line} to ${file}`);
-  }
-  return { writes, notes, warnings };
-}
+/** The docs in docsDir that carry a Last Updated line the gate would keep, were `lastUpdated` on. */
+const datedDocs = (root, config) =>
+  docSet(root, config, { dirs: [config.docsDir], files: [] }).docs.filter(
+    (file) => keepsDate(file, { ...config, lastUpdated: true }) && LAST_UPDATED_LINE.test(readFileSync(path.join(root, file), 'utf8'))
+  );
 
 /** The version stamped in a docs.md, or null when its last line is not a stamp. */
 export function stampOf(text) {
@@ -286,10 +239,11 @@ export function planInit(root, config, { mode = 'init' } = {}) {
   if (!existsSync(path.join(root, CONFIG_FILE)))
     writes.push({ file: CONFIG_FILE, text: `${JSON.stringify({ docsDir: config.docsDir, guard: { command: null } }, null, 2)}\n` });
   if (!config.guard.command) notes.push(`${CONFIG_FILE} sets no guard.command: the Stop gate runs the docs check alone.`);
-  const dated = datedDocs(root, config);
-  writes.push(...dated.writes);
-  notes.push(...dated.notes);
-  warnings.push(...dated.warnings);
+  if (config.lastUpdated && mode === 'init')
+    notes.push(
+      `a doc in ${config.docsDir}/ gets a **Last Updated:** line when the agent next edits it; ` +
+        `to turn that off, set "lastUpdated": false in ${CONFIG_FILE} and run /honest-docs:update`
+    );
 
   const indexFile = config.index.file;
   const indexPath = path.join(root, indexFile);
@@ -343,6 +297,14 @@ export function planInit(root, config, { mode = 'init' } = {}) {
   const nexts = olderPolicies(text).map(
     (line) => `${indexFile}:${line} looks like an older docs policy; replace it with a pointer to the new passage`
   );
+  const dated = config.lastUpdated ? [] : datedDocs(root, config);
+  if (dated.length > 0) {
+    const [docs, lines] = dated.length === 1 ? ['1 doc still has', 'line'] : [`${dated.length} docs still have`, 'lines'];
+    nexts.push(
+      `${docs} a Last Updated line, which nothing updates while lastUpdated is false in ${CONFIG_FILE}; ` +
+        `ask the user whether to delete the ${lines}: ${dated.join(', ')}`
+    );
+  }
   return { writes, notes, warnings, errors, nexts };
 }
 

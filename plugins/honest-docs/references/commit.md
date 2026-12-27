@@ -26,6 +26,7 @@ says, for:
 - the docs problems the script counted;
 - text the install made untrue, such as a doc or a script in the project describing an older way to
   run the docs check;
+- deleting the Last Updated lines, when a `next:` line says nothing updates them;
 - an older docs policy of the project's own that a `next:` line names in the index file. The user
   may keep it: then leave the paragraph as it is.
 

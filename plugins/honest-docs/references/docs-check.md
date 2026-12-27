@@ -3,8 +3,8 @@
 `node .claude/honest-docs/scripts/docs-check.mjs`, run from the project root, answers one question about every
 Markdown file the config's `scan` names that git tracks or would track — by default the docs folder
 (`docsDir`, `_docs/`), `.claude/rules/`, `.claude/skills/`, `CLAUDE.md` and `README.md`: **does
-everything this text points at still exist?** Six checks ask that, a seventh, `updated`, that every
-doc carries the date line the Stop gate rewrites, and an eighth, `init`, that what
+everything this text points at still exist?** Six checks ask that, a seventh, `updated`, that no
+doc carries two Last Updated lines, and an eighth, `init`, that what
 `/honest-docs:init` wrote is current — file reads, regexes and four git calls, no dependencies, well
 under a second. Run from a terminal, it reports every problem and exits 1 on any. The Stop gate
 runs it with `--json` on every stop with changes to check, before the project's guard, and blocks
@@ -31,13 +31,12 @@ as pointers, and a rule linked only there is still missing from the index.
 | `scripts` | every `npm run X`, `pnpm run X`, `yarn run X` and `bun run X` names a script in `package.json`                                                                                                                                                   |
 | `index`   | the docs index in the index file (`index.file`, `CLAUDE.md` by default) and the `index.groups` folders under the docs folder (`features` and `tools`) agree, both ways; so do its Rules section (`index.rulesHeading`, `Rules`) and `.claude/rules/` |
 | `covers`  | every glob in a doc's `covers:` frontmatter matches a file on disk that git tracks or would track, and the key holds one                                                                                                                         |
-| `updated` | every page in the docs folder outside the `undated` folders (none by default) has exactly one Last Updated line, `**Last Updated:**` or `**Last Updated**:`                                                                                      |
+| `updated` | no page in the docs folder outside the `undated` folders (none by default) has more than one Last Updated line, `**Last Updated:**` or `**Last Updated**:`; not checked when `lastUpdated` is `false`                                            |
 | `init`    | `.claude/rules/docs.md` exists and, its last line aside, reads as `/honest-docs:init` would write it now; the index file holds the current version of each fragment `/honest-docs:init` writes — the `Read` line and the docs policy — exactly once |
 
-`updated` exists because the gate only rewrites a date line that is already there
-([`hooks.md`](hooks.md#last-updated-stamps)), and the docs rule asking for one reaches a new doc
-only after `Write` has created it _(observed, October 2026)_. Without the check a new doc could
-stay undated for good.
+`updated` exists because the gate updates only the first Last Updated line of a doc
+([`hooks.md`](hooks.md#last-updated-stamps)): a second one would keep an old date beside the right
+one. A doc with no line passes.
 
 `init` exists because the rule and the fragments are files the project edits, apart from the copy
 that writes them. It compares text, never version numbers: the rule's last line, the stamp naming
@@ -110,7 +109,7 @@ whether git ignores what the problem is about.
 | `index`   | page or rule missing, or gone    | that page or rule                              |
 | `index`   | index file not found             | none                                           |
 | `covers`  | no glob read, or no file matched | none                                           |
-| `updated` | no single date line              | none                                           |
+| `updated` | more than one Last Updated line  | none                                           |
 | `init`    | the rule missing or different    | `.claude/honest-docs.json`                     |
 | `init`    | a fragment missing or repeated   | none                                           |
 

@@ -177,9 +177,8 @@ test('a doc with two problems from before the session: an Edit to it gets their 
 });
 
 test('a reminded doc with problems from before the session gets their count beside the reminder', (t) => {
-  const p = project(t, { '_docs/features/alpha.md': `${doc(['src/**'])}\nSee [gone](gone.md).\n` });
+  const p = project(t, { '_docs/features/alpha.md': `${doc(['src/**'])}\nSee [gone](gone.md) and [gone too](gone-too.md).\n` });
   p.session.start();
   const run = p.session.write('src/a.ts', '2\n');
-  // The broken link and the missing Last Updated line.
   assert.match(run.output.hookSpecificOutput.additionalContext, /edited\.\n\n_docs\/features\/alpha\.md has 2 docs problems from before this session$/);
 });

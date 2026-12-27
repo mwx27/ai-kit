@@ -431,14 +431,11 @@ for (const [what, glob] of [
   });
 }
 
-test('updated: a doc in _docs/ without its Last Updated line', (t) => {
+test('updated: a doc in _docs/ without a Last Updated line passes', (t) => {
   const { root } = cleanProject(t);
   edit(root, '_docs/tools/beta.md', (text) => text.replace('**Last Updated:** 2026-01-01 10:00 CET\n\n', ''));
-  assertOnly(
-    check(root),
-    'updated',
-    '_docs/tools/beta.md  no **Last Updated:** line — add one under the H1, any date; the guard gate sets it'
-  );
+  const run = check(root);
+  assert.equal(run.status, 0, run.stderr);
 });
 
 test('updated: a date line with the colon outside the bold counts as the one line', (t) => {
@@ -456,6 +453,11 @@ for (const [name, second] of [
     const { root } = cleanProject(t);
     edit(root, '_docs/tools/beta.md', (text) => text.replace('## Details', `${second}\n\n## Details`));
     assertOnly(check(root), 'updated', '_docs/tools/beta.md  2 Last Updated lines, expected one');
+    // Off, the rule on disk has to match the config too, or `init` would report it.
+    writeFiles(root, { '.claude/honest-docs.json': JSON.stringify({ lastUpdated: false }) });
+    writeFiles(root, { '.claude/rules/docs.md': renderDocsRule(loadConfig(root)) });
+    const off = check(root);
+    assert.equal(off.status, 0, off.stderr);
   });
 }
 
@@ -463,7 +465,7 @@ test('updated: a folder listed in undated is exempt', (t) => {
   const { root } = cleanProject(t);
   writeFiles(root, {
     '.claude/honest-docs.json': JSON.stringify({ undated: ['_docs/priv'] }),
-    '_docs/priv/notes.md': '# Notes\n',
+    '_docs/priv/notes.md': '# Notes\n\n**Last Updated:** 2026-01-01 10:00 CET\n\n**Last Updated:** 2026-01-02 10:00 CET\n\n',
   });
   assert.equal(check(root).status, 0);
 });
@@ -598,11 +600,11 @@ test('links: a tracked symlink to nothing in a scanned folder', (t) => {
 });
 
 /**
- * One person's notes in the docs folder: a broken link, no Last Updated line, a covers glob that
+ * One person's notes in the docs folder: a broken link, two Last Updated lines, a covers glob that
  * matches nothing, and a page in an index group the index does not list.
  */
 const NOTES = {
-  '_docs/priv/notes.md': "---\ncovers:\n  - 'lib/**'\n---\n\n# Notes\n\nSee [gone](gone.md).\n",
+  '_docs/priv/notes.md': "---\ncovers:\n  - 'lib/**'\n---\n\n# Notes\n\nSee [gone](gone.md).\n\n**Last Updated:** 2026-01-01 10:00 CET\n**Last Updated:** 2026-01-02 10:00 CET\n\n",
   '_docs/features/scratch.md': '# Scratch\n',
 };
 const NOTES_IGNORED = '_docs/priv/\n_docs/features/scratch.md\n';
@@ -627,13 +629,12 @@ for (const state of ['tracked', 'untracked']) {
     assert.equal(run.status, 1);
     for (const line of [
       '_docs/priv/notes.md:8  no such file: gone.md',
-      '_docs/priv/notes.md  no **Last Updated:** line — add one under the H1, any date; the guard gate sets it',
-      '_docs/features/scratch.md  no **Last Updated:** line — add one under the H1, any date; the guard gate sets it',
+      '_docs/priv/notes.md  2 Last Updated lines, expected one',
       '_docs/priv/notes.md  covers matches no file: lib/**',
       'CLAUDE.md  page missing from the docs index: _docs/features/scratch.md',
     ])
       assert.ok(run.stderr.includes(`\n    ${line}\n`), `expected line "${line}" in:\n${run.stderr}`);
-    assert.match(run.stderr, /^docs-check: 5 problem\(s\) in 6 files$/m);
+    assert.match(run.stderr, /^docs-check: 4 problem\(s\) in 6 files$/m);
   });
 }
 
@@ -645,8 +646,8 @@ test('without git the folders are walked on disk, ignored files included, and it
   assert.equal(run.status, 1);
   assert.match(run.stdout, /^docs-check: git unavailable, ignored files could not be told apart and covers globs not matched against files$/m);
   assert.ok(run.stderr.includes('\n    _docs/priv/notes.md:8  no such file: gone.md\n'), run.stderr);
-  // Without git the covers globs are not matched, so 4 of the 5.
-  assert.match(run.stderr, /^docs-check: 4 problem\(s\) in 6 files$/m);
+  // Without git the covers globs are not matched, so 3 of the 4.
+  assert.match(run.stderr, /^docs-check: 3 problem\(s\) in 6 files$/m);
 });
 
 /** A doc naming paths under `artifacts/`, which git ignores: they exist on one machine and not the next. */
@@ -797,7 +798,7 @@ test('--json lists every finding with check, file, line, message, target and rel
       '[g](../gone.md) [l](../../src/alpha.ts#L3) [s](#nope)\n' +
       '`src/gone.ts` `src/gonedir/` `src/alpha.ts:4` `alpha.ts:5` `npm run nope`\n'
   );
-  edit(root, '_docs/tools/beta.md', (text) => text.replace('**Last Updated:** 2026-01-01 10:00 CET\n\n', ''));
+  edit(root, '_docs/tools/beta.md', (text) => text.replace('## Details', '**Last Updated:** x\n\n## Details'));
   edit(root, '.claude/rules/docs.md', (text) => text.replace('One fact, one home', 'One fact, two homes'));
 
   const problems = jsonProblems(checkJson(root));
@@ -816,7 +817,7 @@ test('--json lists every finding with check, file, line, message, target and rel
     p('paths', alpha, 13, lineNumber('path', 'src/alpha.ts:4'), 'src/alpha.ts', []),
     p('paths', alpha, 13, lineNumber('path', 'alpha.ts:5'), null, []),
     p('scripts', alpha, 13, 'no npm script: nope', null, ['package.json']),
-    p('updated', '_docs/tools/beta.md', 0, 'no **Last Updated:** line — add one under the H1, any date; the guard gate sets it', null, []),
+    p('updated', '_docs/tools/beta.md', 0, '2 Last Updated lines, expected one', null, []),
     p('index', 'CLAUDE.md', 0, 'page missing from the docs index: _docs/features/gamma.md', null, ['_docs/features/gamma.md']),
     p('index', 'CLAUDE.md', 0, 'page missing from the docs index: _docs/tools/c.md', null, ['_docs/tools/c.md']),
     p('index', 'CLAUDE.md', 0, 'docs index lists a page that is gone: _docs/tools/gone.md', null, ['_docs/tools/gone.md']),

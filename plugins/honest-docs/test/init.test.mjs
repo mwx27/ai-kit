@@ -8,7 +8,6 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { loadConfig } from '../core/config.mjs';
 import { fragmentVersions, renderDocsRule } from '../core/init.mjs';
-import { lastUpdatedLine } from '../core/last-updated.mjs';
 import { PLUGIN_VERSION, fragment, fragmentVersion, git, runScript, runInstall, tmpRepo, writeDocsRule, writeFiles } from './helpers.mjs';
 
 const HEAD = '# Project\n\n## CRITICAL\n\n- Keep it short.\n- ';
@@ -48,6 +47,8 @@ const init = (root) => {
 };
 const read = (root, file) => readFileSync(path.join(root, file), 'utf8');
 const NO_GUARD = '.claude/honest-docs.json sets no guard.command: the Stop gate runs the docs check alone.';
+const LINE_NOTE = (docsDir = '_docs') =>
+  `a doc in ${docsDir}/ gets a **Last Updated:** line when the agent next edits it; to turn that off, set "lastUpdated": false in .claude/honest-docs.json and run /honest-docs:update`;
 const NEW_DOCS_DIR = '_docs/ does not exist yet; the first doc written there creates it';
 
 test('first run: writes the rule, the config skeleton and the current fragments', (t) => {
@@ -63,6 +64,7 @@ test('first run: writes the rule, the config skeleton and the current fragments'
       'wrote CLAUDE.md',
       NEW_DOCS_DIR,
       NO_GUARD,
+      LINE_NOTE(),
       `docs-policy: pre-0.1.0 → ${fragmentVersion('docs-policy')}`,
       '',
     ].join('\n')
@@ -87,7 +89,7 @@ test('the rule takes docsDir and index.file from the config', (t) => {
   // The Rules line init wrote for _docs/ follows docsDir too.
   assert.equal(
     run.stdout,
-    'wrote .claude/rules/docs.md\nwrote AGENTS.md\n' +
+    `wrote .claude/rules/docs.md\nwrote AGENTS.md\n${LINE_NOTE('docs')}\n` +
       'updated the .claude/rules/docs.md line in the "## Rules" section of AGENTS.md\n'
   );
   const rule = read(root, '.claude/rules/docs.md');
@@ -111,7 +113,7 @@ test('a config the project already has is left alone', (t) => {
   const config = '{ "docsDir": "_docs", "guard": { "command": ["bash", "guard.sh"] } }\n';
   const { root } = tmpRepo(t, { 'CLAUDE.md': after(), '.claude/honest-docs.json': config });
   const run = init(root);
-  assert.equal(run.stdout, 'wrote .claude/rules/docs.md\n');
+  assert.equal(run.stdout, `wrote .claude/rules/docs.md\n${LINE_NOTE()}\n`);
   assert.equal(read(root, '.claude/honest-docs.json'), config);
 });
 
@@ -220,6 +222,7 @@ test('first run without the fragments: both appended under one heading, the rest
       'wrote CLAUDE.md',
       NEW_DOCS_DIR,
       NO_GUARD,
+      LINE_NOTE(),
       APPENDED('read-line and docs-policy'),
       '',
     ].join('\n')
@@ -353,87 +356,93 @@ test('init fails on a fragment: the Rules line is not written either', (t) => {
   assert.equal(read(root, 'CLAUDE.md'), text);
 });
 
-// K2: a doc in docsDir without its Last Updated line gets one.
+// The Last Updated line: init and update write none and delete none; they say what the switch does.
 
-const UTC = { '.claude/honest-docs.json': JSON.stringify({ timeZone: 'UTC' }) };
 const OLD = new Date('2020-05-06T07:08:00Z');
+const dateNexts = (run) => run.nexts.filter((n) => /Last Updated/.test(n));
 
-test('a committed doc without a Last Updated line gets one dated by its last commit author date, under the H1', (t) => {
-  const { root } = tmpRepo(t, { 'CLAUDE.md': after(), ...UTC, '_docs/features/a.md': '---\ncovers:\n  - x\n---\n\n# A\n\nBody.\n' });
-  // As after a rebase: written in 2019, committed now. The committer date is not when the text was
-  // written, and the mtime is neither.
-  git(root, 'commit', '-q', '--amend', '--no-edit', '--date', '2019-03-04T05:06:00Z');
-  assert.notEqual(git(root, 'log', '-1', '--format=%at'), git(root, 'log', '-1', '--format=%ct'));
-  utimesSync(path.join(root, '_docs/features/a.md'), OLD, OLD);
-  const committed = new Date(Number(git(root, 'log', '-1', '--format=%at')) * 1000);
-  const line = lastUpdatedLine(committed, 'UTC');
-  assert.equal(line, '**Last Updated:** 2019-03-04 05:06 UTC');
-
-  const run = init(root);
-  assert.equal(run.status, 0, run.stderr);
-  assert.ok(run.stdout.includes(`added ${line} to _docs/features/a.md\n`), run.stdout);
-  assert.equal(read(root, '_docs/features/a.md'), `---\ncovers:\n  - x\n---\n\n# A\n\n${line}\n\nBody.\n`);
-  // The Stop gate restamps a changed doc from its mtime, so the mtime carries the same date.
-  assert.equal(Math.floor(statSync(path.join(root, '_docs/features/a.md')).mtimeMs / 1000), committed.getTime() / 1000);
-  assert.doesNotMatch(init(root).stdout, /added/);
-});
-
-test('a # line in a fence nested in a longer one is not the H1', (t) => {
-  const fence = '````md\n```sh\n# Not the title\n```\n````\n';
-  const { root } = tmpRepo(t, { 'CLAUDE.md': after(), ...UTC });
-  writeFiles(root, { '_docs/a.md': `${fence}\n# A\n` });
-  utimesSync(path.join(root, '_docs/a.md'), OLD, OLD);
-  const run = init(root);
-  assert.equal(run.status, 0, run.stderr);
-  assert.equal(read(root, '_docs/a.md'), `${fence}\n# A\n\n**Last Updated:** 2020-05-06 07:08 UTC\n`);
-});
-
-test('an uncommitted doc without a Last Updated line gets its mtime', (t) => {
-  const { root } = tmpRepo(t, { 'CLAUDE.md': after(), ...UTC });
-  writeFiles(root, { '_docs/a.md': '# A\n' });
-  utimesSync(path.join(root, '_docs/a.md'), OLD, OLD);
-  const run = init(root);
-  assert.ok(run.stdout.includes('added **Last Updated:** 2020-05-06 07:08 UTC to _docs/a.md\n'), run.stdout);
-  assert.equal(read(root, '_docs/a.md'), '# A\n\n**Last Updated:** 2020-05-06 07:08 UTC\n');
-});
-
-test('no Last Updated line added in an undated folder, to an ignored file, or to a doc with two', (t) => {
-  const twice = '# T\n\n**Last Updated:** 2026-01-01 10:00 CET\n**Last Updated:** 2026-01-02 10:00 CET\n';
-  const { root } = tmpRepo(t, {
-    'CLAUDE.md': after(),
-    '.claude/honest-docs.json': JSON.stringify({ undated: ['_docs/gen'] }),
-    '.gitignore': '_docs/priv/\n',
-    '_docs/gen/g.md': '# G\n',
-    '_docs/twice.md': twice,
+for (const lastUpdated of [true, false]) {
+  test(`init and update change no doc, with lastUpdated ${lastUpdated}`, (t) => {
+    const docs = {
+      '_docs/none.md': '---\ncovers:\n  - CLAUDE.md\n---\n\n# A\n\nBody.\n',
+      '_docs/no-title.md': '## Part\n',
+      '_docs/one.md': DATED_DOC,
+      '_docs/colon.md': '# A\n\n**Last Updated**: 2026-01-01\n',
+      '_docs/twice.md': `${DATED_DOC}**Last Updated:** 2026-01-02 10:00 CET\n`,
+    };
+    const { root } = tmpRepo(t, { 'CLAUDE.md': after(), '.claude/honest-docs.json': JSON.stringify({ lastUpdated }), ...docs });
+    for (const file of Object.keys(docs)) utimesSync(path.join(root, file), OLD, OLD);
+    for (const mode of ['init', 'update']) {
+      const run = init(root);
+      assert.equal(run.status, 0, run.stderr);
+      assert.equal(run.stderr, '');
+      for (const [file, text] of Object.entries(docs)) {
+        assert.equal(read(root, file), text, `${mode} ${file}`);
+        assert.equal(statSync(path.join(root, file)).mtimeMs, OLD.getTime(), `${mode} ${file}`);
+      }
+    }
   });
-  writeFiles(root, { '_docs/priv/p.md': '# P\n' });
+}
+
+test('lastUpdated on: init says once that docs get the line and how to turn it off, update does not', (t) => {
+  const { root } = tmpRepo(t, { 'CLAUDE.md': after(), '.claude/honest-docs.json': '{ "docsDir": "docs" }\n', 'docs/a.md': DATED_DOC });
   const run = init(root);
-  assert.equal(run.status, 0, run.stderr);
-  assert.doesNotMatch(run.stdout, /added/);
-  assert.equal(read(root, '_docs/gen/g.md'), '# G\n');
-  assert.equal(read(root, '_docs/priv/p.md'), '# P\n');
-  assert.equal(read(root, '_docs/twice.md'), twice);
+  assert.equal(run.stdout.split('\n').filter((line) => line === LINE_NOTE('docs')).length, 1, run.stdout);
+  assert.equal(run.stdout.match(/Last Updated/g).length, 1);
+  assert.deepEqual(dateNexts(run), []);
+  const update = init(root);
+  assert.doesNotMatch(update.stdout, /Last Updated/);
+  assert.deepEqual(dateNexts(update), []);
 });
 
-test('a doc whose date line has the colon outside the bold is left as it is', (t) => {
-  const text = '# A\n\n**Last Updated**: 2026-01-01\n\nBody.\n';
-  const { root } = tmpRepo(t, { 'CLAUDE.md': after(), '_docs/a.md': text });
-  const run = init(root);
-  assert.equal(run.status, 0, run.stderr);
-  assert.doesNotMatch(run.stdout, /added/);
-  assert.equal(read(root, '_docs/a.md'), text);
+test('lastUpdated off: init and update name the docs that still carry the line, undated and ignored ones left out', (t) => {
+  const { root } = tmpRepo(t, {
+    'CLAUDE.md': `${after()}\n**Last Updated:** x\n`,
+    '.claude/honest-docs.json': JSON.stringify({ lastUpdated: false, undated: ['_docs/gen'] }),
+    '.gitignore': '_docs/priv/\n',
+    '_docs/a.md': DATED_DOC,
+    '_docs/b.md': '# B\n',
+    '_docs/features/c.md': '# C\n\n**Last Updated**: 2026-01-01\n',
+    '_docs/gen/g.md': DATED_DOC,
+  });
+  writeFiles(root, { '_docs/priv/p.md': DATED_DOC });
+  const two =
+    '2 docs still have a Last Updated line, which nothing updates while lastUpdated is false in .claude/honest-docs.json; ' +
+    'ask the user whether to delete the lines: _docs/a.md, _docs/features/c.md';
+  for (const mode of ['init', 'update']) {
+    const run = init(root);
+    assert.equal(run.status, 0, run.stderr);
+    assert.deepEqual(dateNexts(run), [two], mode);
+    assert.doesNotMatch(run.stdout, /Last Updated/);
+  }
+
+  rmSync(path.join(root, '_docs/features/c.md'));
+  assert.deepEqual(dateNexts(init(root)), [
+    '1 doc still has a Last Updated line, which nothing updates while lastUpdated is false in .claude/honest-docs.json; ' +
+      'ask the user whether to delete the line: _docs/a.md',
+  ]);
+  writeFiles(root, { '_docs/a.md': '# A\n' });
+  assert.deepEqual(dateNexts(init(root)), []);
 });
 
-test('a doc without an H1 is left alone, with a warning naming it', (t) => {
-  const text = '---\ncovers:\n  - x\n---\n\n## Not a title\n\n```sh\n# a comment\n```\n';
-  const { root } = tmpRepo(t, { 'CLAUDE.md': after(), '_docs/a.md': text });
-  const run = init(root);
-  assert.equal(run.status, 0, run.stderr);
-  assert.equal(
-    run.stderr,
-    'warning: _docs/a.md has no H1, so init added no **Last Updated:** line; add one under its title.\n'
-  );
-  assert.equal(read(root, '_docs/a.md'), text);
+test('the rule mentions Last Updated only with lastUpdated on; a switch changed without an update is an init problem', (t) => {
+  const { root } = tmpRepo(t, { 'CLAUDE.md': after(), 'package.json': '{}', '.claude/honest-docs.json': '{}\n' });
+  const differs = /\n {2}init \(1\)\n {4}\.claude\/rules\/docs\.md {2}differs from the rule this plugin writes — run \/honest-docs:update\n/;
+  const rule = () => read(root, '.claude/rules/docs.md');
+  const check = () => runScript('docs-check', [], { cwd: root });
+  init(root);
+  assert.match(rule(), /## Maintenance\n\nThe guard gate writes the `Last Updated` line/);
+  assert.equal(check().status, 0, check().stderr);
+
+  for (const [config, mentioned] of [['{ "lastUpdated": false }\n', false], ['{}\n', true]]) {
+    writeFiles(root, { '.claude/honest-docs.json': config });
+    assert.match(`\n${check().stderr}`, differs);
+    assert.equal(init(root).status, 0);
+    assert.equal(/Last Updated/i.test(rule()), mentioned);
+    assert.doesNotMatch(rule(), /\n\n\n|\{\{|\}\}/);
+    assert.match(rule(), /\n\n\*\*A correction replaces the sentence it corrects\.\*\*/);
+    assert.equal(check().status, 0, check().stderr);
+  }
 });
 
 // K3: install ends with what the new copy's docs-check reports, whatever it reports exiting 0.
