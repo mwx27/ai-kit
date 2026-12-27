@@ -2,8 +2,11 @@
 //
 // Every key is optional. A project sets only what differs from the defaults below:
 //
-//   docsDir         the folder of docs that carry `covers:` and a Last Updated line
-//   undated         folders under docsDir exempt from the Last Updated check (e.g. generated pages)
+//   docsDir         the folder of docs that carry `covers:`, and whose Last Updated line is kept
+//   lastUpdated     false turns the Last Updated line off: none is written, updated or checked, and the
+//                   docs rule does not mention it; any other value leaves it on (the default)
+//   undated         folders under docsDir whose docs get no Last Updated line and no check of it (e.g.
+//                   generated pages)
 //   scan            where docs-check and docs-grep look: `dirs` (default: docsDir, .claude/rules,
 //                   .claude/skills) and root-level `files`; a file git ignores is never scanned
 //                   (core/doc-set.mjs)
@@ -52,6 +55,7 @@ export class ConfigError extends Error {
 
 const DEFAULTS = {
   docsDir: '_docs',
+  lastUpdated: true,
   undated: [],
   scan: { dirs: null, files: ['CLAUDE.md', 'README.md'] },
   rootFiles: [],
@@ -102,6 +106,7 @@ export function loadConfig(root, overrides = {}) {
   for (const [key, value] of Object.entries(DEFAULTS)) {
     config[key] = isObject(value) && isObject(own[key]) ? { ...value, ...own[key] } : (own[key] ?? value);
   }
+  config.lastUpdated = config.lastUpdated !== false;
   config.docsDir = trimSlash(config.docsDir);
   config.stateDir = trimSlash(config.stateDir);
   config.logDir = trimSlash(config.logDir);

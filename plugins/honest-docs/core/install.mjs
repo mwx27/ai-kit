@@ -12,7 +12,7 @@
 //   .claude/honest-docs-state/  created with its .gitignore (core/state-dir.mjs), so it is ignored
 //                           from the first run on
 //   the rest                what core/init.mjs plans: the rule, the CLAUDE.md fragments, the Rules
-//                           line, Last Updated lines; the config skeleton on init only
+//                           line; the config skeleton on init only
 //
 // init's --docs-dir sets docsDir in the config init creates: a folder inside the repo, never its
 // root. It is refused with update, where a config already exists, and when it is not such a folder.
@@ -34,7 +34,7 @@
 // and a manifest only once everything else is in place.
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { CONFIG_FILE, COPY_DIR, STATE_ROOT, loadConfig, usesStateRoot } from './config.mjs';
 import { ignoredByGit } from './git-ignored.mjs';
@@ -244,7 +244,7 @@ const isObject = (value) => value !== null && typeof value === 'object' && !Arra
 /**
  * Plans an install without writing anything. Returns `{ mode, version, from, writes, settings,
  * prettier, copy, notes, nexts, warnings, errors, refusal, conflicts }`: `writes` the project's files
- * ({ file, text, mtime? }), `settings` and `prettier` the text to write or null, `copy` the files
+ * ({ file, text }), `settings` and `prettier` the text to write or null, `copy` the files
  * and manifest of the new copy, `refusal` why nothing may be written, `conflicts` the hand-edited
  * copied files with their diffs.
  */
@@ -336,7 +336,7 @@ export function planInstall(root, config, { mode, force = false, docsDir }) {
     return plan;
   }
 
-  // The rule, the fragments, the Rules line, the Last Updated lines, the config skeleton.
+  // The rule, the fragments, the Rules line, the config skeleton.
   const init = planInit(root, config, { mode });
   plan.errors.push(...init.errors);
   if (plan.errors.length > 0) return plan;
@@ -426,10 +426,9 @@ function swapCopy(root, copy, beforeSwap) {
 export function runInstall(root, config, { mode, force = false, docsDir, beforeSwap } = {}) {
   const plan = planInstall(root, config, { mode, force, docsDir });
   if (plan.refusal || plan.errors.length > 0) return plan;
-  for (const { file, text, mtime } of plan.writes) {
+  for (const { file, text } of plan.writes) {
     mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
     writeFileSync(path.join(root, file), text);
-    if (mtime) utimesSync(path.join(root, file), new Date(), mtime);
   }
   if (plan.settings !== null) {
     mkdirSync(path.dirname(path.join(root, SETTINGS_FILE)), { recursive: true });

@@ -3,7 +3,7 @@
 // (core/attribution.mjs), then stops; the plugin's real docs-check, then a guard that lives outside
 // the repo and passes or fails with whatever output the test hands it.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { COPY, PLUGIN_ROOT, agentSession, docsBaseline, escapeRegExp, eventLog, git, readJson, readLines, runHook, sessionPath, tmpRepo, writeDocsRule, writeFiles } from './helpers.mjs';
@@ -51,10 +51,10 @@ function project(t, { config, files = {}, guard: guardKind = 'plain', start = tr
   const guard = path.join(dir, 'guard.mjs');
   const record = path.join(dir, 'guard-calls.jsonl');
   writeFileSync(guard, guardKind === 'docs' ? DOCS_GUARD : GUARD);
-  writeDocsRule(root);
   writeFiles(root, {
     '.claude/honest-docs.json': JSON.stringify(config ?? (guardKind === null ? {} : { guard: { command: ['node', guard] } })),
   });
+  writeDocsRule(root);
   git(root, 'add', '-A');
   git(root, 'commit', '-q', '-m', 'config');
   const session = agentSession(root, SESSION);
@@ -847,6 +847,104 @@ test('Last Updated: a line with the colon outside the bold is rewritten in the u
   assert.equal(statSync(doc).mtimeMs, MTIME.getTime());
   assert.equal(run.status, 0, run.stderr);
 });
+
+const STAMPED = '**Last Updated:** 2026-01-15 10:30 CET';
+const crlf = (text) => text.replaceAll('\n', '\r\n');
+const NOT_A_TITLE = '```sh\n# not a title\n```\n';
+
+for (const [where, text, expected] of [
+  ['under the H1', '# Doc\n\nText.\n', `# Doc\n\n${STAMPED}\n\nText.\n`],
+  ['under an H1 with text right below it', '# Doc\nText.\n', `# Doc\n\n${STAMPED}\n\nText.\n`],
+  ['under an H1 that is the whole doc', '# Doc', `# Doc\n\n${STAMPED}\n`],
+  [
+    'under the H1, past a # line in the frontmatter and one in a fence',
+    `---\n# a comment\nx: 1\n---\n\n${NOT_A_TITLE}\n# Doc\n\nText.\n`,
+    `---\n# a comment\nx: 1\n---\n\n${NOT_A_TITLE}\n# Doc\n\n${STAMPED}\n\nText.\n`,
+  ],
+  [
+    'under the H1, past a # line in a fence nested in a longer one',
+    `\`\`\`\`md\n${NOT_A_TITLE}\`\`\`\`\n\n# Doc\n`,
+    `\`\`\`\`md\n${NOT_A_TITLE}\`\`\`\`\n\n# Doc\n\n${STAMPED}\n`,
+  ],
+  [
+    'below the frontmatter, with no H1',
+    `---\n# a comment\nx: 1\n---\n\n## Part\n\n${NOT_A_TITLE}`,
+    `---\n# a comment\nx: 1\n---\n\n${STAMPED}\n\n## Part\n\n${NOT_A_TITLE}`,
+  ],
+  ['as the first line, with neither', `## Part\n\n${NOT_A_TITLE}`, `${STAMPED}\n\n## Part\n\n${NOT_A_TITLE}`],
+  ['as the first line of an empty doc', '', `${STAMPED}\n`],
+  ['after a byte order mark', '\uFEFFText.\n', `\uFEFF${STAMPED}\n\nText.\n`],
+  ['under the H1, with CRLF', crlf('# Doc\n\nText.\n'), crlf(`# Doc\n\n${STAMPED}\n\nText.\n`)],
+  ['below the frontmatter, with CRLF', crlf('---\nx: 1\n---\nText.\n'), crlf(`---\nx: 1\n---\n\n${STAMPED}\n\nText.\n`)],
+  ['as the first line, with CRLF', crlf('Text.\n'), crlf(`${STAMPED}\n\nText.\n`)],
+]) {
+  test(`Last Updated: a changed doc without the line gets it ${where}`, (t) => {
+    const p = project(t, { guard: null, config: { timeZone: 'Europe/Warsaw' } });
+    const doc = path.join(p.root, '_docs/doc.md');
+    p.write('_docs/doc.md', text);
+    utimesSync(doc, MTIME, MTIME);
+
+    const run = p.stop();
+    assert.equal(run.status, 0, run.stderr);
+    assert.equal(readFileSync(doc, 'utf8'), expected);
+    assert.equal(statSync(doc).mtimeMs, MTIME.getTime());
+    assert.deepEqual(p.state().verified, { '_docs/doc.md': p.hash('_docs/doc.md') });
+    assert.equal(p.stop().stdout, '');
+    assert.match(p.gateLog()[1], / {2}nothing-new$/);
+    assert.equal(readFileSync(doc, 'utf8'), expected);
+  });
+}
+
+test('Last Updated: no line added to a doc changed only in the editor, in an undated folder or outside docsDir', (t) => {
+  const p = project(t, { guard: null, config: { undated: ['_docs/gen/'] }, files: { '_docs/mine.md': '# Mine\n' } });
+  const claude = `${readFileSync(path.join(p.root, 'CLAUDE.md'), 'utf8')}\nMore.\n`;
+  p.write('CLAUDE.md', claude);
+  p.write('_docs/gen/g.md', '# G\n');
+  p.editor('_docs/mine.md', '# Mine\n\nMore.\n');
+
+  assert.equal(p.stop().status, 0);
+  assert.equal(readFileSync(path.join(p.root, 'CLAUDE.md'), 'utf8'), claude);
+  assert.equal(readFileSync(path.join(p.root, '_docs/gen/g.md'), 'utf8'), '# G\n');
+  assert.equal(readFileSync(path.join(p.root, '_docs/mine.md'), 'utf8'), '# Mine\n\nMore.\n');
+});
+
+test('Last Updated: no line added through a link in docsDir to a file outside it', { skip: process.platform === 'win32' }, (t) => {
+  const p = project(t, { guard: null, files: { 'NOTES.md': '# Notes\n' } });
+  p.write('_docs/doc.md', '# Doc\n');
+  p.session.bash(() => symlinkSync('../NOTES.md', path.join(p.root, '_docs/notes.md')));
+  assert.equal(p.stop().status, 0);
+  assert.equal(readFileSync(path.join(p.root, 'NOTES.md'), 'utf8'), '# Notes\n');
+});
+
+test('Last Updated: a line already in a changed doc outside docsDir or in an undated folder is still updated', (t) => {
+  const files = { 'notes/n.md': LAST_UPDATED_DOC, '_docs/gen/g.md': LAST_UPDATED_DOC };
+  const p = project(t, { guard: null, config: { timeZone: 'Europe/Warsaw', undated: ['_docs/gen'] }, files });
+  for (const file of Object.keys(files)) {
+    p.write(file, `${LAST_UPDATED_DOC}More.\n`);
+    utimesSync(path.join(p.root, file), MTIME, MTIME);
+  }
+  assert.equal(p.stop().status, 0);
+  for (const file of Object.keys(files)) assert.equal(readFileSync(path.join(p.root, file), 'utf8'), `# Doc\n\n${STAMPED}\n\nText.\nMore.\n`);
+});
+
+test('lastUpdated false: a doc with a line keeps it as it is, a doc without one gets none', (t) => {
+  const p = project(t, { guard: null, config: { lastUpdated: false }, files: { '_docs/a.md': LAST_UPDATED_DOC } });
+  p.write('_docs/a.md', `${LAST_UPDATED_DOC}More.\n`);
+  p.write('_docs/b.md', '# B\n');
+  const run = p.stop();
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(readFileSync(path.join(p.root, '_docs/a.md'), 'utf8'), `${LAST_UPDATED_DOC}More.\n`);
+  assert.equal(readFileSync(path.join(p.root, '_docs/b.md'), 'utf8'), '# B\n');
+});
+
+for (const value of [null, 0, 'false']) {
+  test(`lastUpdated ${JSON.stringify(value)} is not false: the line is added`, (t) => {
+    const p = project(t, { guard: null, config: { lastUpdated: value } });
+    p.write('_docs/b.md', '# B\n');
+    assert.equal(p.stop().status, 0);
+    assert.match(readFileSync(path.join(p.root, '_docs/b.md'), 'utf8'), /^# B\n\n\*\*Last Updated:\*\* .+\n$/);
+  });
+}
 
 // A limit (references/hooks.md): the gate stamps at the end of the turn, after the commit.
 test('Last Updated: a doc edited and committed in one turn has the old date in the commit, the new one uncommitted', (t) => {

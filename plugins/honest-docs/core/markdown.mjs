@@ -1,4 +1,4 @@
-// What docs-check and init read out of a doc's Markdown: which lines are text and which are
+// What docs-check and the Stop gate read out of a doc's Markdown: which lines are text and which are
 // frontmatter or a code fence, and the anchors GitHub gives its headings.
 
 /**

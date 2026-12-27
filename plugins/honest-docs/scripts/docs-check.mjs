@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Checks the project's docs against the tree: links, anchors, backticked paths, `<runner> run`
-// names, the docs index, `covers:` globs, the Last Updated line and what /honest-docs:init wrote.
+// names, the docs index, `covers:` globs, that no doc has two Last Updated lines, and what
+// /honest-docs:init wrote.
 // Run as `node .claude/honest-docs/scripts/docs-check.mjs` from the project's copy, or by the
 // project's guard through $HONEST_DOCS_SCRIPTS. What it scans and what it accepts as absent comes
 // from .claude/honest-docs.json (core/config.mjs).
@@ -15,7 +16,7 @@ import { readCovers } from '../core/doc-covers.mjs';
 import { docSet, lastCommitTopLevel, listRepoFiles } from '../core/doc-set.mjs';
 import { ignoredByGit } from '../core/git-ignored.mjs';
 import { checkInit, listedRules, rulesSection } from '../core/init.mjs';
-import { LAST_UPDATED_LINE } from '../core/last-updated.mjs';
+import { LAST_UPDATED_LINE, keepsDate } from '../core/last-updated.mjs';
 import { logEvent } from '../core/log.mjs';
 import { headingAnchors, lineKinds } from '../core/markdown.mjs';
 import { posixPath } from '../core/posix-path.mjs';
@@ -49,8 +50,6 @@ const ABSENT_SCRIPTS = config.absentScripts;
  * an earlier version did, and produced sixty false positives against a clean tree.
  */
 const ROOT_FILES = config.rootFiles;
-
-const UNDATED = config.undated.map((dir) => `${dir.replace(/\/+$/, '')}/`);
 
 let findings = [];
 /**
@@ -166,23 +165,11 @@ for (const doc of docs) {
   const lines = readFileSync(doc, 'utf8').split('\n');
   const kinds = lineKinds(lines);
 
-  /*
-   * The guard gate only rewrites a date line that is already there, and the docs rule that asks for
-   * one arrives only after Write has created the doc (observed, October 2026) — so a new doc
-   * without it could go undated forever. Failing here stops the turn; any date will do, the gate
-   * sets the real one on the next stop.
-   */
-  if (rel.startsWith(`${DOCS_DIR}/`) && !UNDATED.some((dir) => rel.startsWith(dir))) {
+  // A doc without the line is fine: the gate adds it when the agent next edits the doc. Of several, the
+  // gate updates only the first, so the rest would keep an old date.
+  if (keepsDate(rel, config)) {
     const dated = lines.filter((text) => LAST_UPDATED_LINE.test(text)).length;
-    if (dated !== 1)
-      report(
-        'updated',
-        rel,
-        0,
-        dated === 0
-          ? 'no **Last Updated:** line — add one under the H1, any date; the guard gate sets it'
-          : `${dated} Last Updated lines, expected one`
-      );
+    if (dated > 1) report('updated', rel, 0, `${dated} Last Updated lines, expected one`);
   }
 
   lines.forEach((text, i) => {
