@@ -1,7 +1,7 @@
 ---
 name: docs-audit
 description: Audit docs against the code and each other, fix what is false or forbidden, report it.
-argument-hint: '[--changed | --all | <doc>…]'
+argument-hint: '[--report] [--changed | --all | <doc>…]'
 disable-model-invocation: true
 ---
 
@@ -22,16 +22,27 @@ Paths below are the defaults. Where the project's `.claude/honest-docs.json` set
 Docs are the Markdown files under `_docs/` (not the `undated` folders), `.claude/rules/` and
 `.claude/skills/`, plus `CLAUDE.md` and `README.md`.
 
-The plugin's reference pages linked below write `<plugin_root>` for `${CLAUDE_PLUGIN_ROOT}`.
+The reference pages linked below write `<plugin_root>` for `${CLAUDE_PLUGIN_ROOT}` and `<skill_dir>`
+for `${CLAUDE_SKILL_DIR}`.
 
 - `<doc>…` — each named doc, every line.
 - `--changed` — every doc that differs from `HEAD` or is untracked; only the changed lines
   (`git diff HEAD -U0`), a whole file if it is new. A changed line inside a code block, list, table
   or paragraph pulls in the whole block.
-- `--all` — every doc, every line, one doc at a time.
+- `--all` — every doc, every line.
+- `--report` — added to any line of this list: change no file, whatever this file or a page it links
+  says. Where it says to delete, replace or fix, write in the table what you would do. What
+  step 1 would delete still gets its verdicts in step 2.
 - No argument — the file open in the editor, every line, if the IDE sent its path with the
   prompt and it is a doc. Anything else — no path, a code file, an unknown flag — ask which of
-  the three above, and do nothing until answered.
+  `<doc>…`, `--changed` and `--all`, and do nothing until answered.
+
+If the project has no `.claude/honest-docs/`, init has not run there: `Read`
+[`without-init.md`](${CLAUDE_SKILL_DIR}/references/without-init.md) now. It changes the scope, the steps
+and the report.
+
+With two docs or more in that scope, `Read` [`many-docs.md`](${CLAUDE_SKILL_DIR}/references/many-docs.md)
+and follow it.
 
 ## What is judged
 
@@ -74,10 +85,10 @@ their lines (`ls`, `find -name`, `wc -l`).
    switch, the calls — and compare item by item: a missing item leaves nothing to search for.
    Verdict **T** with the `file:line` of every item — for a complete list, of the whole set —
    **F** with the `file:line` that shows what the code does instead, **U** with why the repo
-   cannot decide it. When the repo states a fact the code does not otherwise show — an issue
-   number or URL in a comment, a config value — it decides, except for what a library does
-   (below): the doc agreeing is T, disagreeing is F, never U. Where the code does otherwise, the
-   code wins; say so in the report.
+   cannot decide it, **R** when it depends on the reading (_Before an F_). When the repo states a
+   fact the code does not otherwise show — an issue number or URL in a comment, a config value — it
+   decides, except for what a library does (below): the doc agreeing is T, disagreeing is F, never
+   U. Where the code does otherwise, the code wins; say so in the report.
 
    A claim about what a library does: judge the part about this repo's code against the code. The
    library's own behaviour is U, never T or F from memory, even where a comment in our code states
@@ -101,6 +112,10 @@ their lines (`ls`, `find -name`, `wc -l`).
 - A step telling the reader to create something is not a claim that it exists.
 - Narrower than it could be is not false: judge what the text states, not what it leaves out,
   unless it reads as complete. A label or wording you would improve on a true claim is a T.
+- False in one ordinary reading and true in another is an **R**, not an F. A reading is ordinary when
+  someone who opened the doc to work on this code could act on it. One you had to look for to save the
+  sentence is not: a count, a value, a name, an "only" or a "never" that the code contradicts as
+  written is an F.
 
 ## Fixing
 
@@ -108,14 +123,16 @@ their lines (`ls`, `find -name`, `wc -l`).
   and logged.
 - An F is replaced by the true sentence. The correction replaces the sentence — no dated notes,
   no "previously".
-- A T and a U stay as they are.
+- A T, a U and an R stay as they are.
 - Change docs only. If the code looks wrong and the doc right, say so in the report and leave both.
 - Never touch a `Last Updated` line.
 - When done, `node .claude/honest-docs/scripts/docs-check.mjs` must pass.
+- Then have the sentences you wrote checked by someone who did not write them, as
+  [`check-fixes.md`](${CLAUDE_SKILL_DIR}/references/check-fixes.md) says.
 
 ## Report
 
-In the reply, per doc, four tables. The evidence in each row must let a reviewer check it without
+In the reply, per doc, five tables. The evidence in each row must let a reviewer check it without
 redoing the search.
 
 1. Every F and every U: `line | claim | verdict | evidence | action`.
@@ -126,34 +143,13 @@ redoing the search.
    library's name for a library basic, or "nowhere — re-derivable from the source").
 4. Five T spread across the doc, one per section where it has five, or all of them if fewer,
    plus every T on a list that reads as complete: `line | claim | evidence`.
+5. Every R, left in the doc for the user to decide:
+   `line | sentence | the reading that makes it false, with evidence | the reading that makes it true, with evidence`.
 
 After the tables, list every place where the code or a comment looks wrong and was left as it is,
 with its `file:line`.
 
 Name any part of a doc you did not get to.
 
-Last, after the last doc's tables, if any U waits on `node_modules`, list all of them together in
-the report: `doc | line | claim | why our code depends on it | files to read | their lines`, the
-line counts from `wc -l`, never an estimate. A package's native source — `android/`, `ios/` and
-any other directory of native code (`cpp/`, `apple/`, `common/`) — is never offered in this round,
-whatever its size: the JS read names the native modules a claim depends on. The repo's own
-`docsAudit.prebuildDirs` (none by default) are prebuild output and not part of this.
-
-Then ask with the `AskUserQuestion` tool, never in prose, `multiSelect`. Each option is one
-package's files, labelled with the package name; the description names the files and their total
-lines from `wc -l`. Up to 4 options per question and 4 questions; when the options do not fit, ask
-in prose and say why. An option left unselected is not read. Its files are not offered again in a
-later round; a U that waits only on them stays U.
-
-This first round is asked once for the whole audit, never per doc. A later round is asked only when
-a file read points to another under `node_modules/` — an import, a require, a re-export, a call into
-another file or into the package's native side — and a U still waits on it: list only those new
-files, table then `AskUserQuestion`, the same way, also for a package already read, except that
-native files may now be offered. Find them with `find -name` from the module names the JS calls;
-when a name matches no file, offer the whole platform directory with its `wc -l` total. Native
-options are one per platform or directory, labelled `<pkg> android`, `<pkg> ios` or `<pkg> <dir>`.
-Each round needs the user's answer; before it nothing under `node_modules/` is opened, after it only
-what the selected options name. After each round, judge again every U that any file read so far
-speaks to, not only those that started the round — except an upstream bug cited by an issue, which
-stays U (step 2). Report every verdict that changed with its `file:line`. A U that became F is fixed
-as _Fixing_ says, then step 3 and `docs-check` run again for it.
+Last, after the last doc's tables, if any U waits on `node_modules`, `Read`
+[`node-modules.md`](${CLAUDE_SKILL_DIR}/references/node-modules.md) and carry out its rounds.
