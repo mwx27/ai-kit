@@ -1,14 +1,15 @@
 // The project's docs: the .md files under the scanned folders and root files that git tracks or would
 // track (untracked, not ignored). An ignored doc is one person's notes, not the project's docs, so no
 // check reads it and none blocks a turn over it. docs-check, docs-grep and readCovers all list docs
-// here, so they cannot disagree about what a doc is.
+// here, so they cannot disagree about what a doc is. Before init docs-check and docs-grep read more:
+// docScope, below.
 //
 // Without git (not a repo, no binary, a failing call) the folders are walked on disk instead, and the
 // caller says that ignored files could not be told apart.
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { skippedPath } from './config.mjs';
+import { initHasRun, skippedPath } from './config.mjs';
 import { posixPath } from './posix-path.mjs';
 
 /**
@@ -46,6 +47,22 @@ export function lastCommitTopLevel(root) {
 
 const trimSlash = (p) => p.replace(/\/+$/, '');
 
+/** A Markdown file that is neither a dependency's nor a changelog, which names what is gone. */
+const isProjectDoc = (file) => {
+  const segments = file.split('/');
+  return file.endsWith('.md') && !segments.includes('node_modules') && segments.at(-1).toLowerCase() !== 'changelog.md';
+};
+
+/**
+ * The `{ dirs, files }` docs-check and docs-grep pass to docSet: the config's `scan`, or before init,
+ * when nothing says which files are docs, every project doc in `listed` (listRepoFiles(root)). Without
+ * git `scan` stands: a walk of the disk would take the docs of ignored folders for the project's.
+ */
+export function docScope(root, config, listed) {
+  if (initHasRun(root) || !listed) return config.scan;
+  return { dirs: [], files: listed.filter(isProjectDoc) };
+}
+
 /**
  * The docs in `dirs` and the root `files` (default: the config's `scan`), repo-relative POSIX:
  * `{ docs, dangling, git }`. `dangling` are symlinks to nothing found there, for docs-check's `links`;
@@ -75,7 +92,9 @@ export function docSet(root, config, { dirs = config.scan.dirs, files = config.s
 
   const scanned = dirs.map(trimSlash);
   if (listed) {
-    const inScope = (file) => files.includes(file) || scanned.some((dir) => file === dir || file.startsWith(`${dir}/`));
+    // A Set: before init `files` can hold thousands of docs, and each repo file is looked up in it.
+    const named = new Set(files);
+    const inScope = (file) => named.has(file) || scanned.some((dir) => file === dir || file.startsWith(`${dir}/`));
     for (const file of listed.filter(inScope).sort()) visit(file);
   } else {
     for (const dir of scanned) if (existsSync(path.join(root, dir))) visit(dir);

@@ -129,6 +129,16 @@ export function runScript(script, args, { cwd, env = {} }) {
   return { status: run.status, stdout: run.stdout, stderr: run.stderr };
 }
 
+/** The plugin's own script, as run where the project holds no copy; it writes none. */
+export function runPluginScript(script, args, { cwd, env = {} }) {
+  const run = spawnSync(process.execPath, [path.join(PLUGIN_ROOT, 'scripts', `${script}.mjs`), ...args], {
+    cwd,
+    encoding: 'utf8',
+    env: cleanEnv(env),
+  });
+  return { status: run.status, stdout: run.stdout, stderr: run.stderr };
+}
+
 /** scripts/install.mjs as the init and upgrade skills run it, from `pluginRoot` (this plugin by default). */
 export function runInstall(cwd, mode, { args = [], pluginRoot = PLUGIN_ROOT, env = {} } = {}) {
   const run = spawnSync(process.execPath, [path.join(pluginRoot, 'scripts', 'install.mjs'), '--mode', mode, ...args], {

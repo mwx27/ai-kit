@@ -8,8 +8,8 @@
 //   undated         folders under docsDir whose docs get no Last Updated line and no check of it (e.g.
 //                   generated pages)
 //   scan            where docs-check and docs-grep look: `dirs` (default: docsDir, .claude/rules,
-//                   .claude/skills) and root-level `files`; a file git ignores is never scanned
-//                   (core/doc-set.mjs)
+//                   .claude/skills) and root-level `files`; a file git ignores is never scanned.
+//                   Before init they look at every doc git lists instead (docScope in core/doc-set.mjs)
 //   rootFiles       root-level file names docs-check verifies when a doc quotes one in backticks
 //   absentByDesign  paths a doc may name that a clean checkout does not have
 //   absentScripts   script names a doc runs (`npm run`, `pnpm run`, `yarn run`, `bun run`) while
@@ -44,6 +44,9 @@ export const COPY_DIR = '.claude/honest-docs';
  * in git (core/state-dir.mjs), so nothing in it reaches git status whatever the project's .gitignore says.
  */
 export const STATE_ROOT = '.claude/honest-docs-state';
+
+/** Whether /honest-docs:init has run in `root`: the config or the copy is there, either one is enough. */
+export const initHasRun = (root) => [CONFIG_FILE, COPY_DIR].some((file) => existsSync(path.join(root, file)));
 
 /** A config file the project has but the plugin cannot use. The message starts with the file name. */
 export class ConfigError extends Error {

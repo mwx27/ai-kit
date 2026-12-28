@@ -1,9 +1,10 @@
-// scripts/docs-grep.mjs, run from the copy: every doc line naming a symbol, in the scanned places only.
+// scripts/docs-grep.mjs, run from the copy: every doc line naming a symbol, in the scanned places only;
+// run from the plugin before init: in every doc git lists.
 import assert from 'node:assert/strict';
-import { rmSync } from 'node:fs';
+import { existsSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { runScript, tmpRepo, writeFiles } from './helpers.mjs';
+import { runPluginScript, runScript, tmpRepo, writeFiles } from './helpers.mjs';
 
 function project(t) {
   return tmpRepo(t, {
@@ -93,4 +94,20 @@ test('a broken config: exit 2 with one line naming the file, no stack trace', (t
   assert.equal(run.status, 2);
   assert.equal(run.stdout, '');
   assert.equal(run.stderr, 'docs-grep: .claude/honest-docs.json: guard must be an object, like { "command": [...] }\n');
+});
+
+test('before init: every doc git lists is searched, changelogs left out, and nothing is written', (t) => {
+  const { root } = tmpRepo(t, {
+    '.gitignore': 'private/\n',
+    'CHANGELOG.md': 'fetchUser added.\n',
+    'docs/users.md': 'fetchUser retries twice.\n',
+    'packages/x/README.md': '# X\n\nCall fetchUser.\n',
+    'packages/x/src/users.ts': 'export function fetchUser() {}\n',
+  });
+  writeFiles(root, { 'private/notes.md': 'fetchUser in a note.\n' });
+  const run = runPluginScript('docs-grep', ['fetchUser'], { cwd: path.join(root, 'packages/x') });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.stdout, '== fetchUser\ndocs/users.md:1: fetchUser retries twice.\npackages/x/README.md:3: Call fetchUser.\n');
+  assert.equal(run.stderr, '');
+  assert.equal(existsSync(path.join(root, '.claude')), false);
 });

@@ -6,6 +6,7 @@
 //
 // The searched docs are the config's `scan` (core/config.mjs), files git ignores left out
 // (core/doc-set.mjs) — the root instructions name the command, not the folders.
+// Before init it runs from the plugin's own folder and searches every doc git lists (docScope there).
 //
 // Usage:  node .claude/honest-docs/scripts/docs-grep.mjs <symbol> [<symbol>...]
 //
@@ -14,7 +15,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ConfigError, loadConfig, projectRoot } from '../core/config.mjs';
-import { docSet } from '../core/doc-set.mjs';
+import { docScope, docSet, listRepoFiles } from '../core/doc-set.mjs';
 import { logEvent } from '../core/log.mjs';
 
 const ROOT = projectRoot();
@@ -35,7 +36,8 @@ if (symbols.length === 0) {
   process.exit(64);
 }
 
-const { docs, git } = docSet(ROOT, config);
+const listed = listRepoFiles(ROOT);
+const { docs, git } = docSet(ROOT, config, docScope(ROOT, config, listed), listed);
 if (!git) console.error('docs-grep: git unavailable, ignored files could not be told apart');
 
 // A file that cannot be read is skipped rather than failing the run.
