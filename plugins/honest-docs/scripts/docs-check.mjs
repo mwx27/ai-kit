@@ -152,12 +152,13 @@ const resolvesAsSpecifier = (token) =>
  * (`yarn tsc`), so a name missing from `scripts` there is no error, and they are not checked
  * (references/docs-check.md has the cost).
  *
- * A dot belongs to the name only with more of the name after it: a full stop ends the sentence. A
- * name followed by `*` or `.*` is a pattern (`build:*`) and is skipped. So is a name in capitals only,
- * a placeholder: a doc explaining the command writes `npm run X`, and until 0.2.4 no capital was read,
- * so such docs passed.
+ * A dot or a colon belongs to the name only with more of the name after it: a full stop ends the
+ * sentence, a colon introduces what the script does. A name followed by `*`, `.*`, `:*` or `:<` is a
+ * pattern (`build:*`, `build:<name>`) and is skipped. So is a name in capitals only, a placeholder: a
+ * doc explaining the command writes `npm run X`, and until 0.2.4 no capital was read, so such docs
+ * passed. After a flag nothing is read: in `pnpm run -F docs test` the word after it is the flag's value.
  */
-const RUN_SCRIPT = /\b(npm|pnpm|yarn|bun) run ([\w:-]+(?:\.[\w:-]+)*)(\.?\*)?/g;
+const RUN_SCRIPT = /\b(npm|pnpm|yarn|bun) run (?!-)([\w:-]*[\w-](?:\.[\w:-]*[\w-])*)([.:]?\*|:<)?/g;
 const PLACEHOLDER = /^[A-Z][A-Z0-9_-]*$/;
 
 /*

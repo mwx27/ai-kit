@@ -353,6 +353,12 @@ for (const [what, added, scripts = SCRIPTS] of [
   ['a pattern after a dot', '`npm run nope.*`'],
   ['a one-letter placeholder', '`npm run X`'],
   ['a placeholder in capitals', '`yarn run SCRIPT_NAME`'],
+  ['a flag before the name', '`npm run --silent build`'],
+  ['a flag with a value before the name', '`pnpm run -F docs test`'],
+  ['a missing name after a flag', '`npm run -s nope`'],
+  ['a name before a colon', 'npm run build: compiles the app'],
+  ['a name with a dot before a colon', 'npm run test.unit: the unit tests'],
+  ['a placeholder after a colon', '`npm run nope:<name>`'],
 ]) {
   test(`scripts: ${what} is no problem`, (t) => {
     const { root } = scriptsProject(t, scripts, added);
@@ -366,6 +372,8 @@ for (const [what, added, name] of [
   ['with a dot, its beginning a script', '`npm run test.gone`', 'test.gone'],
   ['with a dot, at the end of a sentence', 'Then npm run test.gone.', 'test.gone'],
   ['starting with a capital letter', '`npm run Build`', 'Build'],
+  ['before a colon', 'npm run nope: compiles the app', 'nope'],
+  ['with a colon inside', '`npm run build:gone`', 'build:gone'],
 ]) {
   test(`scripts: a missing name ${what} is reported whole`, (t) => {
     const { root } = scriptsProject(t, SCRIPTS, added);
