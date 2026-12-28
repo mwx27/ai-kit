@@ -16,7 +16,7 @@
 // doc, but only a problem that is new against the session's start set and caused by the session
 // blocks (core/problems.mjs), as check `docs`; the guard then does not run. New problems the session
 // did not cause are named to the user, not the agent. With no start set (the hooks arrived
-// mid-session) or one taken by another code version (an update during the session), the stop takes
+// mid-session) or one taken by another code version (an upgrade during the session), the stop takes
 // a new one from the current problems and does not block on the docs: a stricter check is not the
 // session making things worse. Any problem the session already made is among them, so the stop
 // tells the user how many it took.

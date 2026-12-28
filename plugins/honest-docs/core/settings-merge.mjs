@@ -1,4 +1,4 @@
-// The hooks /honest-docs:init and /honest-docs:update merge into the project's .claude/settings.json
+// The hooks /honest-docs:init and /honest-docs:upgrade merge into the project's .claude/settings.json
 // (core/install.mjs), and how.
 //
 // Each runs a script of the copy in exec form — "command": "node", "args":

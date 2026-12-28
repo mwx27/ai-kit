@@ -1,6 +1,6 @@
 # Suggesting the commit
 
-After `/honest-docs:init` or `/honest-docs:update`, the install and the fixes it calls for go into
+After `/honest-docs:init` or `/honest-docs:upgrade`, the install and the fixes it calls for go into
 two commits, in this order. Only suggest them: never stage or commit, the user does.
 
 ## 1. The install

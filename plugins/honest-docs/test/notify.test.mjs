@@ -44,9 +44,9 @@ test('notify: a config and no copy, run /honest-docs:init', (t) => {
   );
 });
 
-test('notify: a copy older than the plugin, run /honest-docs:update', (t) => {
+test('notify: a copy older than the plugin, run /honest-docs:upgrade', (t) => {
   const { root } = project(t, at('0.0.1'));
-  assert.equal(notify(root), `honest-docs: this repo's checks are at 0.0.1, the plugin at ${PLUGIN_VERSION}; run /honest-docs:update`);
+  assert.equal(notify(root), `honest-docs: this repo's checks are at 0.0.1, the plugin at ${PLUGIN_VERSION}; run /honest-docs:upgrade`);
 });
 
 test('notify: a copy newer than the plugin, run claude plugin update', (t) => {
@@ -78,7 +78,7 @@ test('notify: from a subfolder, the repo root is the one checked, not CLAUDE_PRO
   const { root } = project(t, at('0.0.1'));
   const other = tmpRepo(t);
   mkdirSync(path.join(root, 'src'));
-  assert.match(notify(path.join(root, 'src'), { projectDir: other.root }), /run \/honest-docs:update$/);
+  assert.match(notify(path.join(root, 'src'), { projectDir: other.root }), /run \/honest-docs:upgrade$/);
   writeFiles(other.root, { [CONFIG]: '{}\n' });
   assert.match(notify(other.root, { projectDir: root }), /run \/honest-docs:init$/);
 });

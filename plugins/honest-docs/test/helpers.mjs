@@ -129,7 +129,7 @@ export function runScript(script, args, { cwd, env = {} }) {
   return { status: run.status, stdout: run.stdout, stderr: run.stderr };
 }
 
-/** scripts/install.mjs as the init and update skills run it, from `pluginRoot` (this plugin by default). */
+/** scripts/install.mjs as the init and upgrade skills run it, from `pluginRoot` (this plugin by default). */
 export function runInstall(cwd, mode, { args = [], pluginRoot = PLUGIN_ROOT, env = {} } = {}) {
   const run = spawnSync(process.execPath, [path.join(pluginRoot, 'scripts', 'install.mjs'), '--mode', mode, ...args], {
     cwd,

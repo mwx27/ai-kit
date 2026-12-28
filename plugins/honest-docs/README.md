@@ -6,7 +6,7 @@ Your agent reads the docs. Make sure they're not lying. A plugin that keeps a pr
 - When the agent changes a doc in your docs folder, it adds a `**Last Updated:**` line to it, or updates the one there, with the time the file actually changed. Docs you edit by hand keep their old date. You can [turn this off](#turn-off-the-last-updated-line-optional).
 - When the agent changes code that a doc lists under `covers:`, it tells the agent to re-read that doc ([below](#link-a-doc-to-its-code)).
 
-Whether a sentence is still true is something only a reader can judge: you, or the agent when you run `/honest-docs:docs-audit`. The audit reads docs against the code and fixes what is false; [Commands](#commands) says what else it changes.
+Whether a sentence is still true is something only a reader can judge: you, or the agent when you run `/honest-docs:audit`. The audit reads docs against the code and fixes what is false; [Commands](#commands) says what else it changes.
 
 The checks are installed into the project and committed with it, so they run for everyone who works on it, at the version in the repo. It needs `node` 18 or later and `git` on the PATH.
 
@@ -38,9 +38,9 @@ The checks are installed into the project and committed with it, so they run for
 
 Start Claude Code at the root of the repository. In a session started in a parent folder or a subfolder it does not read the project's hooks, so the checks do not run.
 
-After a plugin update, the next session opens with a notice to run `/honest-docs:update`; run it and commit again. A teammate needs no setup beyond pulling: the checks run from the repo. The plugin adds the notice and the `/honest-docs:` commands.
+After a plugin update, the next session opens with a notice to run `/honest-docs:upgrade`; run it and commit again. A teammate needs no setup beyond pulling: the checks run from the repo. The plugin adds the notice and the `/honest-docs:` commands.
 
-The docs rule is the plugin's and is rewritten on every `init` and `update`. Rules only your project needs go in a rule file of your own, which the plugin never touches; [`references/instruction-channels.md`](references/instruction-channels.md#decisions) says how.
+The docs rule is the plugin's and is rewritten on every `init` and `upgrade`. Rules only your project needs go in a rule file of your own, which the plugin never touches; [`references/instruction-channels.md`](references/instruction-channels.md#decisions) says how.
 
 ### What init writes
 
@@ -72,8 +72,8 @@ Without `covers:`, a doc still gets the other checks, but no reminder when its c
 | Command | What it does |
 | --- | --- |
 | `/honest-docs:init` | Installs the checks into the project. |
-| `/honest-docs:update` | Brings the project's checks to the version of the installed plugin. |
-| `/honest-docs:docs-audit` | Checks what the docs claim against the code and against each other, fixes what is false and reports it; a sentence that is true or false depending on how you read it is listed for you to decide. It also deletes what the docs rule says not to keep in docs, such as prop lists and folder layouts, even when it is true. With `--report` it changes nothing. It works before `/honest-docs:init` too: then it judges only whether the docs are true. |
+| `/honest-docs:upgrade` | Brings the project's checks to the version of the installed plugin. |
+| `/honest-docs:audit` | Checks what the docs claim against the code and against each other, fixes what is false and reports it; a sentence that is true or false depending on how you read it is listed for you to decide. It also deletes what the docs rule says not to keep in docs, such as prop lists and folder layouts, even when it is true. With `--report` it changes nothing. It works before `/honest-docs:init` too: then it judges only whether the docs are true. |
 | `node .claude/honest-docs/scripts/docs-check.mjs` | Finds docs that point at files, headings, paths or scripts that no longer exist. |
 | `node .claude/honest-docs/scripts/docs-grep.mjs <symbol>` | Lists every line of the docs and rules that names a symbol. |
 
@@ -89,7 +89,7 @@ The end-of-turn check calls it with `--changed` and the files the agent changed,
 
 ## Turn off the Last Updated line (optional)
 
-Add `"lastUpdated": false` to `.claude/honest-docs.json`, then run `/honest-docs:update`, which rewrites the docs rule to match. If docs in your docs folder still have the line, the agent asks whether to delete it, since nothing updates it any more.
+Add `"lastUpdated": false` to `.claude/honest-docs.json`, then run `/honest-docs:upgrade`, which rewrites the docs rule to match. If docs in your docs folder still have the line, the agent asks whether to delete it, since nothing updates it any more.
 
 ## Uninstall
 

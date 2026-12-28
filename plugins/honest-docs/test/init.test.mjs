@@ -1,4 +1,4 @@
-// What /honest-docs:init and /honest-docs:update write besides the copy and the hooks (core/init.mjs),
+// What /honest-docs:init and /honest-docs:upgrade write besides the copy and the hooks (core/init.mjs),
 // run through scripts/install.mjs: the first run, a second run, a fragment rewrapped by hand and a
 // fragment whose words changed. What install adds around it is in install.test.mjs.
 import assert from 'node:assert/strict';
@@ -28,11 +28,11 @@ const DATED_DOC = '# A\n\n**Last Updated:** 2026-01-01 10:00 CET\n';
 const INSTALL_ONLY = /^(wrote \.claude\/settings\.json|wrote \.prettierignore|wrote \.claude\/honest-docs\/ |installed \S+$|updated \S+ → \S+$)/;
 
 /**
- * install.mjs as the skill runs it: init, then update once a copy is there. `stdout` keeps what
+ * install.mjs as the skill runs it: init, then upgrade once a copy is there. `stdout` keeps what
  * core/init.mjs reported, without the `honest-docs-<mode>: ` tag; `nexts` holds the `next:` lines.
  */
 const init = (root) => {
-  const mode = existsSync(path.join(root, '.claude/honest-docs/manifest.json')) ? 'update' : 'init';
+  const mode = existsSync(path.join(root, '.claude/honest-docs/manifest.json')) ? 'upgrade' : 'init';
   const run = runInstall(root, mode);
   const out = run.stdout.split('\n').filter(Boolean);
   const own = out
@@ -48,7 +48,7 @@ const init = (root) => {
 const read = (root, file) => readFileSync(path.join(root, file), 'utf8');
 const NO_GUARD = '.claude/honest-docs.json sets no guard.command: the Stop gate runs the docs check alone.';
 const LINE_NOTE = (docsDir = '_docs') =>
-  `a doc in ${docsDir}/ gets a **Last Updated:** line when the agent next edits it; to turn that off, set "lastUpdated": false in .claude/honest-docs.json and run /honest-docs:update`;
+  `a doc in ${docsDir}/ gets a **Last Updated:** line when the agent next edits it; to turn that off, set "lastUpdated": false in .claude/honest-docs.json and run /honest-docs:upgrade`;
 const NEW_DOCS_DIR = '_docs/ does not exist yet; the first doc written there creates it';
 
 test('first run: writes the rule, the config skeleton and the current fragments', (t) => {
@@ -164,7 +164,7 @@ test('a fragment found twice: exit 1, nothing written', (t) => {
   assert.equal(existsSync(path.join(root, '.claude')), false);
 });
 
-test('no CLAUDE.md: init creates it with a title and the fragments; update stops, as someone removed it', (t) => {
+test('no CLAUDE.md: init creates it with a title and the fragments; upgrade stops, as someone removed it', (t) => {
   const { root } = tmpRepo(t, { '_docs/a.md': DATED_DOC });
   const run = init(root);
   assert.equal(run.status, 0, run.stderr);
@@ -174,9 +174,9 @@ test('no CLAUDE.md: init creates it with a title and the fragments; update stops
   assert.match(text, /^## Rules\n\n- \[`docs\.md`\]\(\.claude\/rules\/docs\.md\)/m);
 
   rmSync(path.join(root, 'CLAUDE.md'));
-  const update = init(root);
-  assert.equal(update.status, 1);
-  assert.equal(update.stderr, 'honest-docs-update: CLAUDE.md not found\nhonest-docs-update: nothing written\n');
+  const upgrade = init(root);
+  assert.equal(upgrade.status, 1);
+  assert.equal(upgrade.stderr, 'honest-docs-upgrade: CLAUDE.md not found\nhonest-docs-upgrade: nothing written\n');
 });
 
 test('no CLAUDE.md beside an AGENTS.md: the new CLAUDE.md opens by importing it', (t) => {
@@ -356,13 +356,13 @@ test('init fails on a fragment: the Rules line is not written either', (t) => {
   assert.equal(read(root, 'CLAUDE.md'), text);
 });
 
-// The Last Updated line: init and update write none and delete none; they say what the switch does.
+// The Last Updated line: init and upgrade write none and delete none; they say what the switch does.
 
 const OLD = new Date('2020-05-06T07:08:00Z');
 const dateNexts = (run) => run.nexts.filter((n) => /Last Updated/.test(n));
 
 for (const lastUpdated of [true, false]) {
-  test(`init and update change no doc, with lastUpdated ${lastUpdated}`, (t) => {
+  test(`init and upgrade change no doc, with lastUpdated ${lastUpdated}`, (t) => {
     const docs = {
       '_docs/none.md': '---\ncovers:\n  - CLAUDE.md\n---\n\n# A\n\nBody.\n',
       '_docs/no-title.md': '## Part\n',
@@ -372,7 +372,7 @@ for (const lastUpdated of [true, false]) {
     };
     const { root } = tmpRepo(t, { 'CLAUDE.md': after(), '.claude/honest-docs.json': JSON.stringify({ lastUpdated }), ...docs });
     for (const file of Object.keys(docs)) utimesSync(path.join(root, file), OLD, OLD);
-    for (const mode of ['init', 'update']) {
+    for (const mode of ['init', 'upgrade']) {
       const run = init(root);
       assert.equal(run.status, 0, run.stderr);
       assert.equal(run.stderr, '');
@@ -384,18 +384,18 @@ for (const lastUpdated of [true, false]) {
   });
 }
 
-test('lastUpdated on: init says once that docs get the line and how to turn it off, update does not', (t) => {
+test('lastUpdated on: init says once that docs get the line and how to turn it off, upgrade does not', (t) => {
   const { root } = tmpRepo(t, { 'CLAUDE.md': after(), '.claude/honest-docs.json': '{ "docsDir": "docs" }\n', 'docs/a.md': DATED_DOC });
   const run = init(root);
   assert.equal(run.stdout.split('\n').filter((line) => line === LINE_NOTE('docs')).length, 1, run.stdout);
   assert.equal(run.stdout.match(/Last Updated/g).length, 1);
   assert.deepEqual(dateNexts(run), []);
-  const update = init(root);
-  assert.doesNotMatch(update.stdout, /Last Updated/);
-  assert.deepEqual(dateNexts(update), []);
+  const upgrade = init(root);
+  assert.doesNotMatch(upgrade.stdout, /Last Updated/);
+  assert.deepEqual(dateNexts(upgrade), []);
 });
 
-test('lastUpdated off: init and update name the docs that still carry the line, undated and ignored ones left out', (t) => {
+test('lastUpdated off: init and upgrade name the docs that still carry the line, undated and ignored ones left out', (t) => {
   const { root } = tmpRepo(t, {
     'CLAUDE.md': `${after()}\n**Last Updated:** x\n`,
     '.claude/honest-docs.json': JSON.stringify({ lastUpdated: false, undated: ['_docs/gen'] }),
@@ -409,7 +409,7 @@ test('lastUpdated off: init and update name the docs that still carry the line, 
   const two =
     '2 docs still have a Last Updated line, which nothing updates while lastUpdated is false in .claude/honest-docs.json; ' +
     'ask the user whether to delete the lines: _docs/a.md, _docs/features/c.md';
-  for (const mode of ['init', 'update']) {
+  for (const mode of ['init', 'upgrade']) {
     const run = init(root);
     assert.equal(run.status, 0, run.stderr);
     assert.deepEqual(dateNexts(run), [two], mode);
@@ -436,9 +436,9 @@ test('lastUpdated off: a doc whose date line follows a byte order mark is named'
   assert.match(nexts[0], /^1 doc still has .*: _docs\/bom\.md$/);
 });
 
-test('the rule mentions Last Updated only with lastUpdated on; a switch changed without an update is an init problem', (t) => {
+test('the rule mentions Last Updated only with lastUpdated on; a switch changed without an upgrade is an init problem', (t) => {
   const { root } = tmpRepo(t, { 'CLAUDE.md': after(), 'package.json': '{}', '.claude/honest-docs.json': '{}\n' });
-  const differs = /\n {2}init \(1\)\n {4}\.claude\/rules\/docs\.md {2}differs from the rule this plugin writes — run \/honest-docs:update\n/;
+  const differs = /\n {2}init \(1\)\n {4}\.claude\/rules\/docs\.md {2}differs from the rule this plugin writes — run \/honest-docs:upgrade\n/;
   const rule = () => read(root, '.claude/rules/docs.md');
   const check = () => runScript('docs-check', [], { cwd: root });
   init(root);
@@ -485,7 +485,7 @@ test('a paragraph outside the policy that says made false gets a next: line with
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(run.nexts.filter((n) => /older docs policy/.test(n)), [OLDER(5)]);
   assert.ok(read(root, 'CLAUDE.md').startsWith(own));
-  // The next run, an update, still names it: it is still there.
+  // The next run, an upgrade, still names it: it is still there.
   assert.deepEqual(init(root).nexts.filter((n) => /older docs policy/.test(n)), [OLDER(5)]);
 });
 
@@ -538,7 +538,7 @@ test('--docs-dir refuses a path outside the repo or the repo root, and writes no
   }
 });
 
-test('--docs-dir refuses where a config already sets docsDir, and with update', (t) => {
+test('--docs-dir refuses where a config already sets docsDir, and with upgrade', (t) => {
   const { root } = tmpRepo(t, { 'CLAUDE.md': after(), '.claude/honest-docs.json': '{ "docsDir": "_docs" }\n' });
   const run = runInstall(root, 'init', { args: ['--docs-dir', 'docs'] });
   assert.equal(run.status, 1);
@@ -546,9 +546,9 @@ test('--docs-dir refuses where a config already sets docsDir, and with update', 
   assert.equal(existsSync(path.join(root, '.claude/rules/docs.md')), false);
 
   assert.equal(runInstall(root, 'init').status, 0);
-  const update = runInstall(root, 'update', { args: ['--docs-dir', 'docs'] });
-  assert.equal(update.status, 1);
-  assert.equal(update.stderr, 'honest-docs-update: --docs-dir is for init only; docsDir is set in .claude/honest-docs.json\nhonest-docs-update: nothing written\n');
+  const upgrade = runInstall(root, 'upgrade', { args: ['--docs-dir', 'docs'] });
+  assert.equal(upgrade.status, 1);
+  assert.equal(upgrade.stderr, 'honest-docs-upgrade: --docs-dir is for init only; docsDir is set in .claude/honest-docs.json\nhonest-docs-upgrade: nothing written\n');
 });
 
 // P2: a docsDir the config names that does not exist. A config is there in each, so the warning is due.
@@ -557,7 +557,7 @@ const CONFIG = { '.claude/honest-docs.json': '{ "docsDir": "_docs" }\n' };
 
 const missingDocsDir = (folders) =>
   `warning: docsDir "_docs" does not exist, so the docs check scans no docs there; ${folders} ` +
-  'Set docsDir in .claude/honest-docs.json, then run /honest-docs:update.\n';
+  'Set docsDir in .claude/honest-docs.json, then run /honest-docs:upgrade.\n';
 
 test('docsDir missing: a warning naming the folders that hold .md files, exit 0', (t) => {
   const { root } = tmpRepo(t, {
@@ -582,7 +582,7 @@ test('docsDir missing and no .md folder anywhere', (t) => {
   assert.equal(init(root).stderr, missingDocsDir('no folder holds .md files.'));
 });
 
-test('docsDir missing on update: the copy its own templates are in is not named as a docs folder', (t) => {
+test('docsDir missing on upgrade: the copy its own templates are in is not named as a docs folder', (t) => {
   const { root } = tmpRepo(t, { 'CLAUDE.md': after() });
   init(root);
   assert.equal(init(root).stderr, missingDocsDir('folders holding .md files: .claude/rules/ (1).'));
@@ -628,7 +628,7 @@ test('the exceptions the folder warning gives do bring every file back', (t) => 
   const line = init(root).stderr.split('\n').find((l) => l.includes('excluded as a whole'));
   const exceptions = [...line.matchAll(/"(![^"]+)"/g)].map((m) => m[1]);
   writeFiles(root, { '.gitignore': ['.claude/*', ...exceptions].join('\n') + '\n' });
-  // The second run is an update, which warns again about any file still ignored.
+  // The second run is an upgrade, which warns again about any file still ignored.
   assert.equal(init(root).stderr, '');
 });
 

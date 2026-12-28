@@ -1,4 +1,4 @@
-# docs-audit: two docs or more
+# audit: two docs or more
 
 Each doc is audited by a subagent of its own, so that one doc's code does not crowd out the next. You
 launch them, settle what crosses docs, and report.
@@ -18,11 +18,11 @@ launch them, settle what crosses docs, and report.
    doc whose subagent did not return a report. The rounds about `node_modules` are yours, once for all
    docs.
 
-The prompt, `<flags>` being `--changed` and `--report` where the user gave them:
+The prompt, `<flags>` being `--uncommitted` and `--report` where the user gave them:
 
 ~~~
 Audit <doc> in this repo. Read `<skill_dir>/SKILL.md` in full with Read and carry it out yourself for
-this one doc, as if it had been called with `<doc> <flags>`; with `--changed`, only the doc's changed
+this one doc, as if it had been called with `<doc> <flags>`; with `--uncommitted`, only the doc's changed
 lines, as the file says. In it `${CLAUDE_SKILL_DIR}` stands for `<skill_dir>` and
 `${CLAUDE_PLUGIN_ROOT}` for `<plugin_root>`. Launch no subagents. Four things differ from the file:
 1. Edit no doc but this one. Where step 3 finds another doc that disagrees, list it after your tables

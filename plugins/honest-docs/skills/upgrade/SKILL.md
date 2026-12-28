@@ -1,12 +1,12 @@
 ---
-name: update
+name: upgrade
 description: Bring this project's copy of the honest-docs checks to the installed plugin's version.
 disable-model-invocation: true
 ---
 
-# honest-docs update
+# honest-docs upgrade
 
-Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/install.mjs" --mode update` with the Bash tool and show its
+Run `node "${CLAUDE_PLUGIN_ROOT}/scripts/install.mjs" --mode upgrade` with the Bash tool and show its
 output verbatim, the CHANGELOG sections included.
 
 Every step left to you is a `next:` line: carry out each one in the order

@@ -1,7 +1,7 @@
 ---
-name: docs-audit
+name: audit
 description: Audit docs against the code and each other, fix what is false or forbidden, report it.
-argument-hint: '[--report] [--changed | --all | <doc>…]'
+argument-hint: '[--report] [--uncommitted | --all | <doc>…]'
 disable-model-invocation: true
 ---
 
@@ -26,7 +26,7 @@ The reference pages linked below write `<plugin_root>` for `${CLAUDE_PLUGIN_ROOT
 for `${CLAUDE_SKILL_DIR}`.
 
 - `<doc>…` — each named doc, every line.
-- `--changed` — every doc that differs from `HEAD` or is untracked; only the changed lines
+- `--uncommitted` — every doc that differs from `HEAD` or is untracked; only the changed lines
   (`git diff HEAD -U0`), a whole file if it is new. A changed line inside a code block, list, table
   or paragraph pulls in the whole block.
 - `--all` — every doc, every line.
@@ -35,7 +35,7 @@ for `${CLAUDE_SKILL_DIR}`.
   step 1 would delete still gets its verdicts in step 2.
 - No argument — the file open in the editor, every line, if the IDE sent its path with the
   prompt and it is a doc. Anything else — no path, a code file, an unknown flag — ask which of
-  `<doc>…`, `--changed` and `--all`, and do nothing until answered.
+  `<doc>…`, `--uncommitted` and `--all`, and do nothing until answered.
 
 If the project has no `.claude/honest-docs/`, init has not run there: `Read`
 [`without-init.md`](${CLAUDE_SKILL_DIR}/references/without-init.md) now. It changes the scope, the steps

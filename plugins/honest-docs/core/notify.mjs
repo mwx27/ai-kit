@@ -3,7 +3,7 @@
 //
 //   no .claude/honest-docs.json        silent: the repo does not use honest-docs
 //   a config, no manifest.json         run /honest-docs:init
-//   the copy older than the plugin     run /honest-docs:update
+//   the copy older than the plugin     run /honest-docs:upgrade
 //   the copy newer than the plugin     run claude plugin update
 //   the same version                   silent
 //
@@ -46,5 +46,5 @@ export function notify(input) {
   const diff = compareSemver(semver(theirs), semver(ours));
   if (diff === 0) return { exitCode: 0 };
   const at = `this repo's checks are at ${theirs}, the plugin at ${ours}`;
-  return message(diff < 0 ? `${at}; run /honest-docs:update` : `${at}; run claude plugin update`);
+  return message(diff < 0 ? `${at}; run /honest-docs:upgrade` : `${at}; run claude plugin update`);
 }

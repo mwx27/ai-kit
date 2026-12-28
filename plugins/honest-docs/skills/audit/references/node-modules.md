@@ -1,4 +1,4 @@
-# docs-audit: the rounds about `node_modules`
+# audit: the rounds about `node_modules`
 
 `SKILL.md` sends you here when a U waits on a library's source. _Fixing_ and the numbered steps named
 below are sections of `SKILL.md`.
