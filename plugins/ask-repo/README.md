@@ -2,7 +2,7 @@
 
 When work in one repo depends on another — an app and its API, a client and its backend — your agent can ask the other repo instead of guessing. A separate Claude session starts inside that repo, finds the answer in its code and hands it back. Follow-up questions continue the same session, so it does not search from scratch each time.
 
-By default the session in the other repo can only read files, and it gets none of your MCP servers. `--git` loosens this ([Limitations](#limitations)). The plugin needs `node` and `claude` on the PATH.
+By default the session in the other repo gets only the tools for reading files, and none of your MCP servers. `--git` loosens this ([Limitations](#limitations)). The plugin needs `node` and `claude` on the PATH.
 
 ## Setup
 
@@ -33,6 +33,8 @@ Answers are saved in `artifacts/ask-repo/` of the project you ask from, so the a
 ## Limitations
 
 Each question runs a full Claude session on your account. The `ask-repo` command works only inside Claude Code, not in your own terminal.
+
+Hooks still run in that session, both yours and the other repo's, and a hook can do anything its script does, writing files included. Register only repos you trust.
 
 With `--git` the session can also run git commands that read history. Two things are then forbidden only by its instructions, not blocked: a git option that writes a file, and any other command your own Claude Code settings already allow.
 
