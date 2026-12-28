@@ -39,8 +39,9 @@
 // resets the count.
 //
 // It also writes to the tree, and only to docs: before the checks run, each attributed doc it is
-// about to check gets its Last Updated line updated, or added if it is in docsDir and has none
-// (core/last-updated.mjs). With `lastUpdated: false` in the config it writes nothing.
+// about to check gets its Last Updated line updated, or added if it has none and is in docsDir,
+// outside the `undated` folders (core/last-updated.mjs). With `lastUpdated: false` in the config it
+// writes nothing.
 //
 // Loop protection is deliberately not "exit 0 on stop_hook_active" — that disarms the gate the
 // first time the agent stops twice, which is exactly when it is doing the work. Instead the same

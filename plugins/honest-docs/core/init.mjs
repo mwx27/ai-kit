@@ -30,8 +30,9 @@
 // is the project's, left untouched, with a note saying so.
 //
 // No doc in docsDir is written to: the Stop gate adds the Last Updated line (core/last-updated.mjs),
-// and init says so in a note. With `lastUpdated` false, init and update name the docs in docsDir that still carry a
-// line in a `next:` line, since nothing updates it and only the user can say whether it goes.
+// and init says so in a note. With `lastUpdated` false, init and update name the docs in docsDir,
+// outside the `undated` folders, that still carry a line in a `next:` line, since nothing updates it
+// and only the user can say whether it goes.
 //
 // Without index.file, init creates it, and update reports it missing: there someone removed it. A
 // CLAUDE.md init creates beside an AGENTS.md opens with `@AGENTS.md`, since Claude Code reads
@@ -49,7 +50,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { CONFIG_FILE, COPY_DIR } from './config.mjs';
 import { docSet } from './doc-set.mjs';
-import { LAST_UPDATED_LINE, keepsDate } from './last-updated.mjs';
+import { LAST_UPDATED_LINE, keepsDate, withoutBom } from './last-updated.mjs';
 import { PLUGIN_ROOT, pluginVersion } from './log.mjs';
 import { posixPath } from './posix-path.mjs';
 import { MANIFEST } from './version.mjs';
@@ -198,7 +199,9 @@ function missingDocsDirWarning(root, config) {
 /** The docs in docsDir that carry a Last Updated line the gate would keep, were `lastUpdated` on. */
 const datedDocs = (root, config) =>
   docSet(root, config, { dirs: [config.docsDir], files: [] }).docs.filter(
-    (file) => keepsDate(file, { ...config, lastUpdated: true }) && LAST_UPDATED_LINE.test(readFileSync(path.join(root, file), 'utf8'))
+    (file) =>
+      keepsDate(file, { ...config, lastUpdated: true }) &&
+      LAST_UPDATED_LINE.test(withoutBom(readFileSync(path.join(root, file), 'utf8')))
   );
 
 /** The version stamped in a docs.md, or null when its last line is not a stamp. */

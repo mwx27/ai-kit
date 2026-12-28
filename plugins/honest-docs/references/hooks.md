@@ -83,10 +83,12 @@ tree. Each changed path is appended to the session's `attributed.jsonl`
   code.
 
 Not attributed: paths outside the root, ignored by git, or in honest-docs' own folders (`stateDir`,
-`logDir` and the copy, [above](#where-they-write)); a Bash call with no stored tree (hooks added mid-call), which records
-nothing; and a path that went from dirty back to `HEAD` with its content unchanged, a commit rather
-than a change. Doubtful cases go to not attributing: a false block costs more than a gap. A stored
-tree with no Post is removed after 15 minutes, at the next Stop.
+`logDir` and the copy, [above](#where-they-write)); a clean file a Bash call changes and commits
+itself, and what it changes inside a nested repo or the like ([below](#limits)); a Bash call with no
+stored tree (hooks added mid-call), which records nothing; and a path that went from dirty back to
+`HEAD` with its content unchanged, a commit rather than a change. Doubtful cases go to not
+attributing: a false block costs more than a gap. A stored tree with no Post is removed after 15
+minutes, at the next Stop.
 
 A subagent's hooks carry the main session's `session_id`, so its changes are the session's
 _(observed, November 2026)_.
@@ -209,23 +211,29 @@ An example to adapt rather than copy: [`guard.md`](guard.md).
 
 ### Last Updated stamps
 
-**The gate is also what dates the docs.** Before the checks run, each attributed doc it is about to
-check that carries a `**Last Updated:**` line gets it rewritten to the file's mtime, as
+**The gate is also what dates the docs.** Before the checks run, each attributed `.md` it is about to
+check that carries a `**Last Updated:**` line, in any folder, gets it rewritten to the file's mtime, as
 `2026-10-07 14:05 CEST`, in the zone `timeZone` names (the system's by default;
 `.claude/honest-docs/core/last-updated.mjs`), and is rehashed, so `verified` holds the stamped
 content and the next stop does not read the stamp as a fresh edit. A line written
-`**Last Updated**:` is rewritten in the usual form. A doc only the user changed is not stamped, nor
-one edited and committed with no agent turn in between.
+`**Last Updated**:` is rewritten in the usual form. A doc only the user changed is not stamped,
+whether or not they committed it.
 
-A doc in the docs folder with no line gets one the same way, unless it is in an `undated` folder:
-under its H1, or below the frontmatter when it has no H1, or as its first line when it has neither.
-Nothing else adds the line, so a doc no agent has edited may have none.
+A doc in the docs folder with no line gets one the same way, unless it is in an `undated` folder or is
+a symlink: under its H1, or below the frontmatter when it has no H1, or as its first line when it has
+neither. An H1 is a line starting with `# `, not an underlined title. Nothing else adds the line, so a
+doc no agent has edited may have none.
+
+A file that is not valid UTF-8 is left alone, its line included. A date in any other form, or a line
+with nothing after the colon, is not recognised, so the doc gets a second one. A line inside a code
+fence is taken for the doc's own: it is rewritten, and none is added.
 
 **`"lastUpdated": false` in `.claude/honest-docs.json` turns the line off**: the gate writes none and
 docs-check does not look at it. The docs rule tells the agent about the line, so run
 `/honest-docs:update` after changing the switch either way; until then docs-check reports the rule
 under `init`. Lines already in the docs stay, with a date nothing updates: init and update name the
-docs that have one, for the agent to ask the user whether to delete them.
+docs that have one in the docs folder, outside `undated`, for the agent to ask the user whether to
+delete them. A line anywhere else is not named.
 
 **The date comes from mtime, not the clock, and the write puts the mtime back**, because `verified`
 is per session: two sessions that both stamp a doc compute the same line, and the second writes
@@ -271,7 +279,8 @@ echo "{\"session_id\":\"manual\",\"cwd\":\"$PWD\"}" | node .claude/honest-docs/h
   counts as the session's, a hand edit in an editor or another session's included. Editing by hand
   the files an agent is editing, or running two agents on the same files, is a conflict the user
   sets up; honest-docs does not settle it.
-- **A Bash call's window attributes every change in it**, another session's too.
+- **A Bash call's window attributes every change in it**, another session's too, except one to a
+  clean file committed in the same call, or one inside a nested repo or the like (both below).
 - **A Bash write in the background is not attributed.** With `run_in_background`, PostToolUse
   arrives when the command starts, so what the process writes afterwards falls outside the window
   _(observed, November 2026)_.
@@ -279,7 +288,9 @@ echo "{\"session_id\":\"manual\",\"cwd\":\"$PWD\"}" | node .claude/honest-docs/h
   and as in `HEAD` after it did not move between the two trees, so a doc it breaks does not block.
 - **A doc edited and committed within one turn is committed with its old date**, or with none if it
   had no line. The gate stamps at the end of the turn, so the new date is left as an uncommitted
-  change. With `lastUpdated` off there is no date to miss.
+  change. A clean doc edited and committed in the same Bash call is not attributed (above), so it is
+  not stamped at all, unless another call of the session changed it too. With `lastUpdated` off there
+  is no date to miss.
 - **What a Bash call changes inside a nested repo, a worktree, a submodule or a linked folder outside
   the project is not attributed**: git reports the folder as one path. The rest of the project is.
 - **`git pull` and `git checkout` attribute nothing**: on a clean tree they change no dirty path.

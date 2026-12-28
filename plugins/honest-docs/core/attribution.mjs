@@ -9,9 +9,12 @@
 // - no Pre for the call (hooks added mid-call, a Pre that timed out): nothing is recorded;
 // - a path that went from dirty to as in HEAD with its content unchanged was committed, not changed.
 //
-// Everything changed inside a Bash call's window is the call's, another session's writes included:
-// a documented limit. `git pull` and `git checkout` on a clean tree change no dirty path, so they
-// attribute nothing; `git stash pop` does attribute what it brings back.
+// Everything else that moves inside a Bash call's window is the call's, another session's writes
+// included: a documented limit. The trees do not show a change to a clean path committed within the
+// call, nor one inside a nested repo, a worktree, a submodule or a linked folder outside the project,
+// which git reports as one path (core/changed-files.mjs), so neither is attributed. `git pull` and
+// `git checkout` on a clean tree change no dirty path, so they attribute nothing;
+// `git stash pop` does attribute what it brings back.
 //
 // attributed.jsonl takes one line per path, appended with one write each: hooks on one event run in
 // parallel, and appends of a few hundred bytes do not interleave. A torn or unreadable line is skipped.

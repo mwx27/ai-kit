@@ -127,6 +127,14 @@ for (const [what, added] of [
   ['a title after the angle-bracket form', '[x](<../../src/my file.md> "title")'],
   ['a definition with a title', '[ok]: ../tools/beta.md "title"'],
   ['a definition of a web address', '[web]: https://example.com/x'],
+  ['a link to a data: address', '![x](data:image/png;base64,iVBO)'],
+  ['a definition of a data: address', '![x][i]\n\n[i]: <data:image/png;base64,iVBO>'],
+  ['a link to a tel: address', '[x](tel:123)'],
+  ['a definition of a tel: address', '[x]: tel:123'],
+  ['a link to a vscode: address', '[x](vscode://file/x)'],
+  ['a definition of a vscode: address', '[x]: vscode://file/x'],
+  ['a link with its scheme in capitals', '[x](HTTPS://example.com/x)'],
+  ['a definition with its scheme in capitals', '[x]: HTTPS://example.com/x'],
   ['a comment written as a definition', '[//]: # (a comment)'],
   ['a footnote', '[^1]: footnote.md'],
   ['prose after a label', '[note]: several words of prose'],
@@ -152,6 +160,8 @@ for (const [what, added, target, line = 12] of [
   ['in a definition in angle brackets with a title', '[a][r]\n\n[r]: <gone file.md> "title"', 'gone file.md', 14],
   ['in a definition whose label is a code span', '[`r`]: gone.md', 'gone.md'],
   ['in a definition with a CRLF line ending', '[r]: gone.md\r', 'gone.md'],
+  ['with a line number', '[x](beta.md:12)', 'beta.md:12'],
+  ['with a line number, in another folder', '[x](../../src/alpha.ts:4)', '../../src/alpha.ts:4'],
 ]) {
   test(`links: a missing target ${what} is reported as written`, (t) => {
     const { root } = linkProject(t, added);
@@ -460,6 +470,16 @@ for (const [name, second] of [
     assert.equal(off.status, 0, off.stderr);
   });
 }
+
+test('updated: a date line right after a byte order mark counts', (t) => {
+  const { root } = cleanProject(t);
+  const line = '**Last Updated:** 2026-01-01 10:00 CET\n\n';
+  writeFiles(root, { '_docs/tools/beta.md': `\uFEFF${line}## Details\n` });
+  const one = check(root);
+  assert.equal(one.status, 0, one.stderr);
+  writeFiles(root, { '_docs/tools/beta.md': `\uFEFF${line}${line}## Details\n` });
+  assertOnly(check(root), 'updated', '_docs/tools/beta.md  2 Last Updated lines, expected one');
+});
 
 test('updated: a folder listed in undated is exempt', (t) => {
   const { root } = cleanProject(t);

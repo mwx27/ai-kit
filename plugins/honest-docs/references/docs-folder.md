@@ -7,8 +7,9 @@ in `.claude/honest-docs.json`. This page is the longer answer behind that questi
 
 `docsDir` is for docs about the code, read by the people and agents who change it: why a feature
 works the way it does, what a tool is for. A feature or tool doc there names the code it describes
-in `covers:`, and the Stop gate keeps the docs in step with that code and, unless `lastUpdated` is
-`false`, dates each one the agent edits ([`hooks.md`](hooks.md)).
+in `covers:`, and the agent is reminded of the doc when it changes that code. The Stop gate blocks on
+links, paths and other references the session broke and, unless `lastUpdated` is `false`, dates each
+doc the agent edits outside the `undated` folders ([`hooks.md`](hooks.md)).
 
 Documentation for the product's users is a different thing: a website built from a folder, often
 `docs/`, by GitHub Pages, Docusaurus, MkDocs or VitePress. Do not point `docsDir` at such a folder:
@@ -37,8 +38,8 @@ With both, two things keep them apart:
 - Optionally, the docs check over the website too. Add `docs` to `scan.dirs` in
   `.claude/honest-docs.json`; the list replaces the default, so keep its entries:
   `{ "scan": { "dirs": ["_docs", ".claude/rules", ".claude/skills", "docs"] } }`. The check then
-  reports broken links, paths and scripts there; `covers:` and the Last Updated line stay a matter
-  of `docsDir` alone.
+  reports broken links, paths and scripts there. `covers:` is read, and a Last Updated line added,
+  only in `docsDir`; a line already on a page the agent edits is updated wherever the page is.
 
 ## Moving the docs later
 

@@ -3,7 +3,7 @@
 Your agent reads the docs. Make sure they're not lying. A plugin that keeps a project's docs and agent rules in step with its code:
 
 - At the end of every turn in which the agent changed something, it checks the docs, then runs your project's own check script on the changed files. If the agent's changes broke a doc or fail the script, the agent has to fix them before handing back. Problems that were there before the session, or that came from someone else's edits, do not block; it tells you about new ones. It gives up after three identical failures rather than looping.
-- When the agent changes a doc, it adds a `**Last Updated:**` line to it, or updates the one there, with the time the file actually changed. Docs you edit by hand keep their old date. You can [turn this off](#turn-off-the-last-updated-line-optional).
+- When the agent changes a doc in your docs folder, it adds a `**Last Updated:**` line to it, or updates the one there, with the time the file actually changed. Docs you edit by hand keep their old date. You can [turn this off](#turn-off-the-last-updated-line-optional).
 - When the agent changes code that a doc lists under `covers:`, it tells the agent to re-read that doc ([below](#link-a-doc-to-its-code)).
 
 Whether a sentence is still true is something only a reader can judge: you, or the agent when you run `/honest-docs:docs-audit`. The audit reads docs against the code and fixes what is false; [Commands](#commands) says what else it changes.
@@ -89,15 +89,15 @@ The end-of-turn check calls it with `--changed` and the files the agent changed,
 
 ## Turn off the Last Updated line (optional)
 
-Add `"lastUpdated": false` to `.claude/honest-docs.json`, then run `/honest-docs:update`, which rewrites the docs rule to match. If some docs still have the line, the agent asks whether to delete it, since nothing updates it any more.
+Add `"lastUpdated": false` to `.claude/honest-docs.json`, then run `/honest-docs:update`, which rewrites the docs rule to match. If docs in your docs folder still have the line, the agent asks whether to delete it, since nothing updates it any more.
 
 ## Uninstall
 
 Disabling or uninstalling the plugin does not stop the checks: they are in the project, and run for everyone who works on it. To take them out, undo [what init wrote](#what-init-writes):
 
 1. In `.claude/settings.json`, delete every hook that runs a script from `.claude/honest-docs/`. Do this first: a hook whose script is gone fails each time it runs.
-2. Delete `.claude/honest-docs/`, `.claude/honest-docs-state/`, `.claude/honest-docs.json` and `.claude/rules/docs.md`.
-3. In `CLAUDE.md`, delete the two passages, the line listing the docs rule, and the headings `## honest-docs` and `## Rules` if nothing else is left under them. In `.prettierignore`, delete the entries for the honest-docs folders.
+2. Delete `.claude/honest-docs/`, `.claude/honest-docs-state/`, `.claude/honest-docs.json` and `.claude/rules/docs.md`. If the config sets `stateDir` or `logDir`, delete what honest-docs wrote there too.
+3. In `CLAUDE.md`, delete the two passages, the line listing the docs rule, and the headings `## honest-docs` and `## Rules` if nothing else is left under them. Delete the entries for the honest-docs folders from `.prettierignore`, and from any other ignore file or lint config they were added to.
 4. Delete the plugin's entry from `enabledPlugins` in `.claude/settings.json`, and commit. If no other project uses the plugin, uninstall it too.
 
 The Last Updated lines stay in your docs, and nothing updates them any more: delete them, or they go out of date.

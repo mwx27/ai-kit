@@ -50,8 +50,7 @@ globs anchored at the repo root, as narrow as its subject; a doc with no code sc
 ## Maintenance
 
 {{#lastUpdated}}
-The guard gate writes the `Last Updated` line at the end of every turn that changed the doc, a new doc
-included — never add it or set the date by hand.
+The guard gate writes the `Last Updated` line — never add it or set the date by hand.
 
 {{/lastUpdated}}
 **A correction replaces the sentence it corrects.** History lives in git or in `artifacts/`, not in
@@ -61,8 +60,8 @@ dated layers inside the doc (`Correction, <date>`, `Since…`, `Caveat…`).
 `{{docsDir}}/features|tools/` file.
 
 `node .claude/honest-docs/scripts/docs-check.mjs` (run by the guard gate at the end of every turn)
-verifies every link, anchor, path, npm script and `covers:` glob a doc names still resolves — it does
-not verify that prose is true. When covered code changes, a hook names the doc once, and again only
-after the doc is edited; whether a sentence went false is yours to judge.
+verifies that the links, anchors, paths, npm scripts and `covers:` globs the docs name still resolve —
+it does not verify that prose is true. When covered code changes, a hook names the doc once, and again
+only after the doc is edited; whether a sentence went false is yours to judge.
 
 Written by /honest-docs:init {{version}} — fixes go to the plugin, not this file.
