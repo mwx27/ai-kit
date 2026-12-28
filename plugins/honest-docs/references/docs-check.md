@@ -4,11 +4,12 @@
 Markdown file the config's `scan` names that git tracks or would track — by default the docs folder
 (`docsDir`, `_docs/`), `.claude/rules/`, `.claude/skills/`, `CLAUDE.md` and `README.md`: **does
 everything this text points at still exist?** Six checks ask that, a seventh, `updated`, that no
-doc carries two Last Updated lines, and an eighth, `init`, that what
-`/honest-docs:init` wrote is current — file reads, regexes and four git calls, no dependencies, well
-under a second. Run from a terminal, it reports every problem and exits 1 on any. The Stop gate
-runs it with `--json` on every stop with changes to check, before the project's guard, and blocks
-only on a problem that is new and that the session caused ([`hooks.md`](hooks.md#what-blocks)).
+doc in the docs folder, outside `undated`, carries two Last Updated lines, and an eighth, `init`,
+that what `/honest-docs:init` wrote is current — file reads, regexes and four git calls, no
+dependencies, well under a second. Run from a terminal, it reports every problem and exits 1 on any.
+The Stop gate runs it with `--json` on every stop with changes to check, before the project's guard,
+and blocks only on a problem that is new and that the session caused
+([`hooks.md`](hooks.md#what-blocks)).
 
 The rule files are in scope for the same reason the docs are: they carry links and paths, they are
 read as instructions, and a rule pointing at a file that moved is worse than a doc doing it — the
@@ -131,8 +132,10 @@ bite a rewrite:
 - **Anchor slugs keep the space where punctuation was.** GitHub deletes punctuation instead of
   replacing it, so `` ## Errors — `ApiError` `` becomes `#errors--apierror`, with two hyphens.
   Collapsing whitespace runs reports live anchors as broken.
-- **Anchors follow GitHub's headings.** Letters of every alphabet stay, percent-encoded in the link
-  or not; a repeated heading gets `-1`, `-2`; a `#` line in a fence or frontmatter is no heading.
+- **Anchors follow GitHub's headings, with gaps.** Letters of every alphabet stay, percent-encoded in
+  the link or not; a repeated heading gets `-1`, `-2`; a `#` line in a fence or frontmatter is no
+  heading. Not read as GitHub does, so a working link to one is reported: a heading that is underlined
+  (`===`, `---`) or indented, has closing `#`s, or holds a link or `_emphasis_`.
 - **Links to paths with parentheses use the angle-bracket form** — `[x](<../app/(tabs)/index.tsx>)`,
   which is also what prettier writes. A pattern that stops at the first `)` reports those as missing.
 
@@ -144,14 +147,16 @@ segment exists at the root, on disk or in the last commit, are treated as paths 
 ignores them, above), plus the root-level names listed in `rootFiles` (empty by default): a doc
 naming a root file that was never there is caught only when that name is on the list. One
 consequence: a bare `types/` in a table cell is not checked, because a single segment could belong
-to any folder. Once the rename or deletion of a top-level folder is committed, docs naming it pass,
-so one made and committed within a turn is not seen.
+to any folder. Once the rename or deletion of a top-level folder is committed, backticked paths into
+it pass, so one made and committed within a turn is not seen there; a link or a `covers:` glob into
+it is still reported.
 
 Environment variable names were checked in an early version and dropped: code constants and worked
 examples are indistinguishable from real keys, and a check that cries wolf gets neutered.
 
-A link in a code block is an example and is not followed, while paths and `run` names there are
-checked. A `[a][ref]` with no definition is plain text on GitHub and is not reported.
+A link in a fenced code block is an example and is not followed, while paths and `run` names there
+are checked. In a block made by indenting, links are followed too. A `[a][ref]` with no definition is
+plain text on GitHub and is not reported.
 
 ## What it cannot catch
 

@@ -425,6 +425,17 @@ test('lastUpdated off: init and update name the docs that still carry the line, 
   assert.deepEqual(dateNexts(init(root)), []);
 });
 
+test('lastUpdated off: a doc whose date line follows a byte order mark is named', (t) => {
+  const { root } = tmpRepo(t, {
+    'CLAUDE.md': after(),
+    '.claude/honest-docs.json': JSON.stringify({ lastUpdated: false }),
+    '_docs/bom.md': '\uFEFF**Last Updated:** 2026-01-01 10:00 CET\n\nText.\n',
+  });
+  const nexts = dateNexts(init(root));
+  assert.equal(nexts.length, 1);
+  assert.match(nexts[0], /^1 doc still has .*: _docs\/bom\.md$/);
+});
+
 test('the rule mentions Last Updated only with lastUpdated on; a switch changed without an update is an init problem', (t) => {
   const { root } = tmpRepo(t, { 'CLAUDE.md': after(), 'package.json': '{}', '.claude/honest-docs.json': '{}\n' });
   const differs = /\n {2}init \(1\)\n {4}\.claude\/rules\/docs\.md {2}differs from the rule this plugin writes — run \/honest-docs:update\n/;

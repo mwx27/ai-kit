@@ -895,6 +895,41 @@ for (const [where, text, expected] of [
   });
 }
 
+for (const [encoding, encode] of [
+  ['Latin-1', (text) => Buffer.from(text, 'latin1')],
+  ['UTF-16', (text) => Buffer.from(`\uFEFF${text}`, 'utf16le')],
+]) {
+  for (const [having, text] of [
+    ['with a date line', '# Café\n\n**Last Updated:** 2000-01-01 00:00 CET\n\nText.\n'],
+    ['without a date line', '# Café\n\nText.\n'],
+  ]) {
+    test(`Last Updated: a changed doc in ${encoding} ${having} keeps its bytes`, (t) => {
+      const p = project(t, { guard: null });
+      const bytes = encode(text);
+      p.write('_docs/doc.md', bytes);
+      const run = p.stop();
+      assert.equal(run.status, 0, run.stderr);
+      assert.match(p.gateLog()[0], / pass {2}docs-check-only$/);
+      assert.deepEqual(readFileSync(path.join(p.root, '_docs/doc.md')), bytes);
+    });
+  }
+}
+
+test('Last Updated: a doc with a byte order mark and no H1 has one date line after two edits', (t) => {
+  const p = project(t, { guard: null, config: { timeZone: 'Europe/Warsaw' } });
+  const doc = path.join(p.root, '_docs/doc.md');
+  p.write('_docs/doc.md', '\uFEFFText.\n');
+  utimesSync(doc, MTIME, MTIME);
+  assert.equal(p.stop().status, 0);
+
+  const later = new Date('2026-02-02T09:30:00Z');
+  p.write('_docs/doc.md', `${readFileSync(doc, 'utf8')}More.\n`);
+  utimesSync(doc, later, later);
+  const run = p.stop();
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(readFileSync(doc, 'utf8'), '\uFEFF**Last Updated:** 2026-02-02 10:30 CET\n\nText.\nMore.\n');
+});
+
 test('Last Updated: no line added to a doc changed only in the editor, in an undated folder or outside docsDir', (t) => {
   const p = project(t, { guard: null, config: { undated: ['_docs/gen/'] }, files: { '_docs/mine.md': '# Mine\n' } });
   const claude = `${readFileSync(path.join(p.root, 'CLAUDE.md'), 'utf8')}\nMore.\n`;

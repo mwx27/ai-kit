@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Checks the project's docs against the tree: links, anchors, backticked paths, `<runner> run`
-// names, the docs index, `covers:` globs, that no doc has two Last Updated lines, and what
-// /honest-docs:init wrote.
+// names, the docs index, `covers:` globs, that no doc in docsDir, outside the `undated` folders, has
+// two Last Updated lines, and what /honest-docs:init wrote.
 // Run as `node .claude/honest-docs/scripts/docs-check.mjs` from the project's copy, or by the
 // project's guard through $HONEST_DOCS_SCRIPTS. What it scans and what it accepts as absent comes
 // from .claude/honest-docs.json (core/config.mjs).
@@ -16,7 +16,7 @@ import { readCovers } from '../core/doc-covers.mjs';
 import { docSet, lastCommitTopLevel, listRepoFiles } from '../core/doc-set.mjs';
 import { ignoredByGit } from '../core/git-ignored.mjs';
 import { checkInit, listedRules, rulesSection } from '../core/init.mjs';
-import { LAST_UPDATED_LINE, keepsDate } from '../core/last-updated.mjs';
+import { LAST_UPDATED_LINE, keepsDate, withoutBom } from '../core/last-updated.mjs';
 import { logEvent } from '../core/log.mjs';
 import { headingAnchors, lineKinds } from '../core/markdown.mjs';
 import { posixPath } from '../core/posix-path.mjs';
@@ -129,6 +129,14 @@ function linkTargets(text) {
   return links.map((m) => (m[1] ?? m[2]).trim());
 }
 
+/**
+ * A target that is no file in the repo: one with a URI scheme (`https:`, `data:`, `vscode:`), or
+ * `//host/x`, another site. A single letter before the colon is a Windows drive, not a scheme. Nor is
+ * a name with a dot, though a scheme may hold one: a file name with a line number (`beta.md:12`) is a
+ * broken link, not an address.
+ */
+const EXTERNAL = /^(?:[a-z][a-z0-9+-]+:|\/\/)/i;
+
 // Not every project has one; then every script a doc runs is reported, and none is no problem.
 const pkg = existsSync(join(ROOT, 'package.json')) ? JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) : null;
 const trimSlash = (p) => p.replace(/\/$/, '');
@@ -162,7 +170,7 @@ const lineNumber = (kind, token) => `line number in a ${kind}: ${token} — name
 
 for (const doc of docs) {
   const rel = posixPath(relative(ROOT, doc));
-  const lines = readFileSync(doc, 'utf8').split('\n');
+  const lines = withoutBom(readFileSync(doc, 'utf8')).split('\n');
   const kinds = lineKinds(lines);
 
   // A doc without the line is fine: the gate adds it when the agent next edits the doc. Of several, the
@@ -175,11 +183,11 @@ for (const doc of docs) {
   lines.forEach((text, i) => {
     const line = i + 1;
 
-    // In a code block a link is an example, shown as text; the paths and scripts there are checked below.
+    // In a fenced code block a link is an example, shown as text; the paths and scripts there are checked below.
     for (const raw of kinds[i] === 'fence' ? [] : linkTargets(text)) {
-      // `//host/x` is another site; `/x` is a file from the repo root.
-      if (!raw || /^(https?:|mailto:|\/\/)/.test(raw)) continue;
+      if (!raw || EXTERNAL.test(raw)) continue;
       const [target, anchor] = raw.split('#');
+      // `/x` is a file from the repo root.
       const file = target ? resolve(target.startsWith('/') ? ROOT : dirname(doc), `./${decoded(target)}`) : doc;
       const targetPath = posixPath(relative(ROOT, file)) + (target.endsWith('/') ? '/' : '');
       if (target && !existsSync(file)) {
