@@ -73,7 +73,7 @@ Without `covers:`, a doc still gets the other checks, but no reminder when its c
 | --- | --- |
 | `/honest-docs:init` | Installs the checks into the project. |
 | `/honest-docs:update` | Brings the project's checks to the version of the installed plugin. |
-| `/honest-docs:docs-audit` | Checks what the docs claim against the code and against each other, fixes what is false and reports it. It also deletes what the docs rule says not to keep in docs, such as prop lists and folder layouts, even when it is true. |
+| `/honest-docs:docs-audit` | Checks what the docs claim against the code and against each other, fixes what is false and reports it; a sentence that is true or false depending on how you read it is listed for you to decide. It also deletes what the docs rule says not to keep in docs, such as prop lists and folder layouts, even when it is true. With `--report` it changes nothing. It works before `/honest-docs:init` too: then it judges only whether the docs are true. |
 | `node .claude/honest-docs/scripts/docs-check.mjs` | Finds docs that point at files, headings, paths or scripts that no longer exist. |
 | `node .claude/honest-docs/scripts/docs-grep.mjs <symbol>` | Lists every line of the docs and rules that names a symbol. |
 
