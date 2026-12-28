@@ -1,13 +1,13 @@
 // scripts/docs-check.mjs, run from the copy: a clean tree passes, and each of the eight categories
-// fails on its own when one thing in an otherwise clean tree is broken.
+// fails on its own when one thing in an otherwise clean tree is broken. Run from the plugin where the
+// project has no copy, or init has not run.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { loadConfig } from '../core/config.mjs';
 import { renderDocsRule } from '../core/init.mjs';
-import { PLUGIN_ROOT, PLUGIN_VERSION, cleanEnv, fragment, fragmentVersion, git, runScript, tmpRepo, writeFiles } from './helpers.mjs';
+import { PLUGIN_VERSION, fragment, fragmentVersion, git, runPluginScript, runScript, tmpRepo, writeFiles } from './helpers.mjs';
 
 const CHECKS = ['links', 'anchors', 'paths', 'scripts', 'index', 'covers', 'updated', 'init'];
 
@@ -543,21 +543,22 @@ test('init: a CLAUDE.md fragment missing', (t) => {
   assertOnly(check(root), 'init', `CLAUDE.md  no ${fragmentVersion('read-line')} read-line fragment — run /honest-docs:upgrade`);
 });
 
-// check() runs docs-check from the copy it puts in the project, so the tests above name upgrade. Without
-// a copy in the project, init is the fix: these run the plugin's own docs-check.
+// check() runs docs-check from the copy it puts in the project, so the tests above name upgrade. In
+// a project with a config and no copy, init is the fix: these run the plugin's own docs-check.
 const checkWithoutCopy = (root) => {
-  const run = spawnSync(process.execPath, [path.join(PLUGIN_ROOT, 'scripts', 'docs-check.mjs')], { cwd: root, encoding: 'utf8', env: cleanEnv() });
+  writeFiles(root, { '.claude/honest-docs.json': '{}' });
+  const run = runPluginScript('docs-check', [], { cwd: root });
   assert.equal(existsSync(path.join(root, '.claude/honest-docs')), false);
   return run;
 };
 
-test('init: docs.md changed, in a project without a copy, says to run init', (t) => {
+test('init: docs.md changed, in a project with a config and no copy, says to run init', (t) => {
   const { root } = cleanProject(t);
   edit(root, '.claude/rules/docs.md', (text) => text.replace('One fact, one home', 'One fact, two homes'));
   assertOnly(checkWithoutCopy(root), 'init', '.claude/rules/docs.md  differs from the rule this plugin writes — run /honest-docs:init');
 });
 
-test('init: a CLAUDE.md fragment missing, in a project without a copy, says to run init', (t) => {
+test('init: a CLAUDE.md fragment missing, in a project with a config and no copy, says to run init', (t) => {
   const { root } = cleanProject(t);
   edit(root, 'CLAUDE.md', (text) => text.replace(fragment('read-line'), 'Read files however you like.'));
   assertOnly(checkWithoutCopy(root), 'init', `CLAUDE.md  no ${fragmentVersion('read-line')} read-line fragment — run /honest-docs:init`);
@@ -956,4 +957,64 @@ test('--json prints a long list whole through a pipe', (t) => {
   const { root } = cleanProject(t);
   edit(root, '_docs/features/alpha.md', (text) => text + '[gone](../gone-with-a-long-name-to-fill-the-pipe.md)\n'.repeat(3000));
   assert.equal(jsonProblems(checkJson(root)).length, 3000);
+});
+
+// Before init: neither .claude/honest-docs.json nor .claude/honest-docs/, so the plugin's own script runs.
+
+test('before init: every doc git lists is checked, from a subfolder, and nothing is written', (t) => {
+  const broken = 'See [gone](gone.md).\n';
+  const { root } = tmpRepo(t, {
+    '.gitignore': 'private/\n',
+    'package.json': '{ "scripts": { "test": "node --test" } }\n',
+    'README.md': `# Fixture\n\n${broken}`,
+    'CHANGELOG.md': broken,
+    'docs/guide.md': '# Guide\n\nSee [readme](../README.md#nowhere) and `npm run test`.\n',
+    'docs/deleted.md': broken,
+    'packages/x/README.md': '# X\n\nRead `packages/x/gone.ts`.\n\nRun `npm run gone`.\n',
+    'packages/x/Changelog.md': broken,
+    'packages/x/node_modules/dep/README.md': broken,
+    'node_modules/dep/README.md': broken,
+  });
+  rmSync(path.join(root, 'docs/deleted.md'));
+  writeFiles(root, { 'docs/untracked.md': broken, 'private/notes.md': broken });
+
+  const run = runPluginScript('docs-check', ['--json'], { cwd: path.join(root, 'packages/x') });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.stderr, '');
+  assert.deepEqual(JSON.parse(run.stdout), {
+    files: 4,
+    problems: [
+      { check: 'links', file: 'README.md', line: 3, message: 'no such file: gone.md', target: 'gone.md', related: ['gone.md'] },
+      { check: 'anchors', file: 'docs/guide.md', line: 3, message: 'no heading "#nowhere" in ../README.md', target: null, related: ['README.md'] },
+      { check: 'links', file: 'docs/untracked.md', line: 1, message: 'no such file: gone.md', target: 'docs/gone.md', related: ['docs/gone.md'] },
+      { check: 'paths', file: 'packages/x/README.md', line: 3, message: 'no such path: packages/x/gone.ts', target: 'packages/x/gone.ts', related: ['packages/x/gone.ts'] },
+      { check: 'scripts', file: 'packages/x/README.md', line: 5, message: 'no npm script: gone', target: null, related: ['package.json'] },
+    ],
+  });
+  assert.equal(existsSync(path.join(root, '.claude')), false);
+});
+
+test('before init: what honest-docs itself adds is not checked', (t) => {
+  const { root } = tmpRepo(t, {
+    'CLAUDE.md': '# Fixture\n',
+    '_docs/features/alpha.md':
+      '---\ncovers: []\n---\n\n# Alpha\n\n**Last Updated:** 2026-01-01 10:00 CET\n**Last Updated:** 2026-01-02 10:00 CET\n',
+    '.claude/rules/api.md': '# API\n',
+  });
+  const run = runPluginScript('docs-check', [], { cwd: root });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(run.stdout, 'docs-check: 3 files, no problems\n');
+  assert.equal(run.stderr, '');
+});
+
+test('before init, without git: only the default places are read, and it says git is unavailable', (t) => {
+  const broken = 'See [gone](gone.md).\n';
+  const { root } = tmpRepo(t, { 'README.md': broken, '_docs/alpha.md': broken, 'docs/guide.md': broken });
+  rmSync(path.join(root, '.git'), { recursive: true, force: true });
+  const run = runPluginScript('docs-check', ['--json'], { cwd: root });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stderr, /^docs-check: git unavailable/);
+  const { files, problems } = JSON.parse(run.stdout);
+  assert.equal(files, 2);
+  assert.deepEqual(problems.map(({ check, file }) => `${check} ${file}`), ['links _docs/alpha.md', 'links README.md']);
 });

@@ -6,14 +6,18 @@
 // project's guard through $HONEST_DOCS_SCRIPTS. What it scans and what it accepts as absent comes
 // from .claude/honest-docs.json (core/config.mjs).
 //
+// Before init it runs from the plugin's own folder: it reads every doc git lists (docScope in
+// core/doc-set.mjs) and checks only links, anchors, paths and scripts, since the rest is about what
+// honest-docs itself adds.
+//
 // `--json` prints `{ files, problems: [{ check, file, line, message, target, related }] }` on stdout
 // instead, for a program to read, and exits 0 whatever it found; a broken config still exits 2.
 
 import { existsSync, readFileSync, readlinkSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { ConfigError, loadConfig, projectRoot } from '../core/config.mjs';
+import { ConfigError, initHasRun, loadConfig, projectRoot } from '../core/config.mjs';
 import { readCovers } from '../core/doc-covers.mjs';
-import { docSet, lastCommitTopLevel, listRepoFiles } from '../core/doc-set.mjs';
+import { docScope, docSet, lastCommitTopLevel, listRepoFiles } from '../core/doc-set.mjs';
 import { ignoredByGit } from '../core/git-ignored.mjs';
 import { checkInit, listedRules, rulesSection } from '../core/init.mjs';
 import { LAST_UPDATED_LINE, keepsDate, withoutBom } from '../core/last-updated.mjs';
@@ -51,8 +55,13 @@ const ABSENT_SCRIPTS = config.absentScripts;
  */
 const ROOT_FILES = config.rootFiles;
 
+/** In the order they are printed. The last four are about what honest-docs itself adds. */
+const CHECKS = ['links', 'anchors', 'paths', 'scripts', ...(initHasRun(ROOT) ? ['index', 'covers', 'updated', 'init'] : [])];
+
 let findings = [];
 /**
+ * Records a finding, unless its check does not apply before init.
+ *
  * `target` is the repo path a links, anchors or paths finding is about, kept with the doc's trailing
  * slash so a `logs/` pattern matches a folder that is not there: the finding is dropped at the end if
  * git ignores it. That is its only job.
@@ -61,8 +70,9 @@ let findings = [];
  * package.json for a script — so a caller can tell whether a change it knows of caused it. Kept apart
  * from `target`: a cause git ignores (package.json in some repos) must not drop the finding.
  */
-const report = (check, file, line, message, { target, related = [] } = {}) =>
-  findings.push({ check, file, line, message, target, related });
+const report = (check, file, line, message, { target, related = [] } = {}) => {
+  if (CHECKS.includes(check)) findings.push({ check, file, line, message, target, related });
+};
 
 const inRepo = (p) => p !== '..' && !p.startsWith('../') && !isAbsolute(p);
 
@@ -74,7 +84,7 @@ if (!LISTED)
     'docs-check: git unavailable, ignored files could not be told apart and covers globs not matched against files'
   );
 
-const scanned = docSet(ROOT, config, undefined, LISTED);
+const scanned = docSet(ROOT, config, docScope(ROOT, config, LISTED), LISTED);
 for (const file of scanned.dangling) {
   // What the link pointed at, when that is in the repo: deleting or renaming it is what broke the link.
   const pointed = posixPath(relative(ROOT, resolve(ROOT, dirname(file), readlinkSync(join(ROOT, file)))));
@@ -314,7 +324,6 @@ if (repoFiles) {
 // The docs rule stamped with this plugin version, and the current CLAUDE.md fragments.
 for (const { file, message, related } of checkInit(ROOT, config)) report('init', file, 0, message, { related });
 
-const CHECKS = ['links', 'anchors', 'paths', 'scripts', 'index', 'covers', 'updated', 'init'];
 logEvent(ROOT, 'docs-check', {
   files: docs.length,
   problems: findings.length,
