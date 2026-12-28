@@ -1,4 +1,4 @@
-// /honest-docs:init and /honest-docs:update: put the checks into the project, or bring them to the
+// /honest-docs:init and /honest-docs:upgrade: put the checks into the project, or bring them to the
 // plugin's version (scripts/install.mjs).
 //
 //   .claude/honest-docs/    the copy the hooks and scripts run from: core/ and hooks/*.mjs but the
@@ -15,10 +15,10 @@
 //                           line; the config skeleton on init only
 //
 // init's --docs-dir sets docsDir in the config init creates: a folder inside the repo, never its
-// root. It is refused with update, where a config already exists, and when it is not such a folder.
+// root. It is refused with upgrade, where a config already exists, and when it is not such a folder.
 //
 // Refusals write nothing: init outside a git repository (attribution and the changed files need
-// git), init where a manifest exists, update where none does or where it names a
+// git), init where a manifest exists, upgrade where none does or where it names a
 // newer version than the plugin's, a settings.json that is not a JSON object, a fragment error
 // (core/init.mjs), and — unless forced — a copied file changed by hand, which is shown as a diff.
 // Warnings, which stop nothing: no .gitignore, or one that leaves node_modules/ in a project with a
@@ -27,7 +27,7 @@
 // STATE_ROOT that git does not ignore; the state and logs of earlier versions, which nothing reads now;
 // after the writes, each file it maintains that git ignores, and for one inside a folder git excludes,
 // how to let that folder in.
-// Update at the plugin's own version is a repair: it copies and merges again.
+// Upgrade at the plugin's own version is a repair: it copies and merges again.
 //
 // The project's files are written first and the copy last: it is staged beside the old one,
 // manifest.json last, and swapped in by two renames, so a crash leaves the old copy or the new one,
@@ -275,7 +275,7 @@ export function planInstall(root, config, { mode, force = false, docsDir }) {
       if (!isObject(manifest) || typeof manifest.version !== 'string') throw new Error('no "version" string');
     } catch (error) {
       manifest = null;
-      if (mode === 'update') {
+      if (mode === 'upgrade') {
         plan.refusal = `${COPY_DIR}/${MANIFEST} cannot be read (${error.message}); remove ${COPY_DIR}/ and run /honest-docs:init`;
         return plan;
       }
@@ -293,10 +293,10 @@ export function planInstall(root, config, { mode, force = false, docsDir }) {
     config = loadConfig(root, { docsDir: docsDirArg(docsDir) });
   }
   if (mode === 'init' && installed) {
-    plan.refusal = `already installed (${manifest?.version ?? 'unreadable manifest'}): run /honest-docs:update`;
+    plan.refusal = `already installed (${manifest?.version ?? 'unreadable manifest'}): run /honest-docs:upgrade`;
     return plan;
   }
-  if (mode === 'update') {
+  if (mode === 'upgrade') {
     if (!installed) {
       plan.refusal = 'not installed here: run /honest-docs:init';
       return plan;

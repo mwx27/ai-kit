@@ -24,7 +24,7 @@
 //   guard.command   argv of the project's guard, called as `<argv…> --changed <files…>` after
 //                   docs-check passes; with none the Stop gate runs docs-check alone
 //   instructionsLog true turns on the instructions log (a measurement, off by default)
-//   docsAudit       what /docs-audit treats as library, native and prebuild folders
+//   docsAudit       what /honest-docs:audit treats as library, native and prebuild folders
 //
 // A file that is not valid JSON, or whose top level is not an object, throws a ConfigError; what
 // each caller does with it is in references/hooks.md. Of the values inside only `guard` is

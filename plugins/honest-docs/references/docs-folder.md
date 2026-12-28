@@ -47,7 +47,7 @@ init never moves docs. To move them after installing:
 
 1. `git mv` the folder to its new place.
 2. Set `docsDir` to it in `.claude/honest-docs.json`.
-3. Run `/honest-docs:update`, which rewrites the docs rule and its line in `CLAUDE.md` for the new
+3. Run `/honest-docs:upgrade`, which rewrites the docs rule and its line in `CLAUDE.md` for the new
    folder.
 4. Run `node .claude/honest-docs/scripts/docs-check.mjs`: it lists every link and path the move
    broke, to fix one by one.

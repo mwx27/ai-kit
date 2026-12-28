@@ -28,8 +28,8 @@ The channels differ in _when_ they enter context, and every trap below follows f
   its own ([`instructions-log.md`](instructions-log.md)).
 - **Skills** — a skill the model may invoke loads when its `description` in the frontmatter matches
   the task, and one with `disable-model-invocation` loads only when the user types its `/name`
-  _(documented)_; all three of this plugin's skills, `/honest-docs:docs-audit`, `/honest-docs:init`
-  and `/honest-docs:update`, are such. A description that drifts from the body raises no error: the
+  _(documented)_; all three of this plugin's skills, `/honest-docs:audit`, `/honest-docs:init`
+  and `/honest-docs:upgrade`, are such. A description that drifts from the body raises no error: the
   skill simply does not fire. With the instruction log on, a Skill call and a typed `/name` each
   leave a `skill:` line, and so does a `Read` of a file under the project's own `.claude/skills/`,
   so a project skill that was never invoked shows as an absence there and nowhere else.
@@ -71,7 +71,7 @@ four mechanisms:
 **Delivery is not truth.** A rule can arrive in every session and be false; none of the four
 mechanisms checks what a sentence claims about the code. The last one only chooses the moment
 someone looks — the judgement is still a reader's: a person's, or an agent's running
-`/honest-docs:docs-audit`.
+`/honest-docs:audit`.
 
 ## Decisions
 

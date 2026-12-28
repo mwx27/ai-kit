@@ -28,7 +28,7 @@ const events = (root) => [
   { hook_event_name: 'PostToolUse', tool_name: 'Edit', tool_input: { file_path: path.join(root, 'lib/utils/cn.ts') } },
   { hook_event_name: 'PostToolUse', tool_name: 'Write', tool_input: { file_path: 'src/new.ts' } },
   { hook_event_name: 'PostToolUse', tool_name: 'Skill', tool_input: { skill: 'probe-skill' } },
-  { hook_event_name: 'UserPromptExpansion', expansion_type: 'slash_command', command_name: 'docs-audit', command_source: 'plugin' },
+  { hook_event_name: 'UserPromptExpansion', expansion_type: 'slash_command', command_name: 'audit', command_source: 'plugin' },
   { hook_event_name: 'PostToolUse', tool_name: 'Read', tool_input: { file_path: path.join(root, '.claude/skills/probe/SKILL.md') } },
 ];
 
@@ -57,7 +57,7 @@ test('on: load, write: and skill: lines in the order they happened', (t) => {
     'write:Edit  lib/utils/cn.ts',
     'write:Write  src/new.ts',
     'skill:Skill  probe-skill',
-    'skill:slash  docs-audit source=plugin',
+    'skill:slash  audit source=plugin',
     'skill:Read  .claude/skills/probe/SKILL.md',
   ];
   const lines = p.lines();
@@ -69,7 +69,7 @@ test('on: what the log leaves out', (t) => {
   const p = project(t, { instructionsLog: true });
   const tool = (tool_name, file_path) => p.send({ hook_event_name: 'PostToolUse', tool_name, tool_input: { file_path } });
   tool('Read', path.join(p.root, 'src/a.ts')); // a Read outside .claude/skills/
-  tool('Read', '/elsewhere/plugin/skills/docs-audit/SKILL.md'); // a plugin skill, outside the project
+  tool('Read', '/elsewhere/plugin/skills/audit/SKILL.md'); // a plugin skill, outside the project
   tool('Write', '/elsewhere/file.ts'); // outside the repo
   tool('Write', path.join(p.root, '.claude/honest-docs-state/notes.md')); // in stateDir
   tool('Edit', path.join(p.root, 'node_modules/x/index.js'));

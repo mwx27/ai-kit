@@ -1,4 +1,4 @@
-// /honest-docs:init and /honest-docs:update (scripts/install.mjs → core/install.mjs): the copy and
+// /honest-docs:init and /honest-docs:upgrade (scripts/install.mjs → core/install.mjs): the copy and
 // its manifest, the settings.json merge, .prettierignore, the refusals, and the copy's hooks run from
 // the entries the merge wrote. What core/init.mjs writes besides is in init.test.mjs.
 import assert from 'node:assert/strict';
@@ -215,21 +215,21 @@ test('init refuses where a manifest exists', (t) => {
   const { root } = legacyProject(t);
   runInstall(root, 'init');
   commitAll(root);
-  refused(root, 'init', new RegExp(`^honest-docs-init: already installed \\(${PLUGIN_VERSION.replaceAll('.', '\\.')}\\): run /honest-docs:update\\n`));
+  refused(root, 'init', new RegExp(`^honest-docs-init: already installed \\(${PLUGIN_VERSION.replaceAll('.', '\\.')}\\): run /honest-docs:upgrade\\n`));
 });
 
-test('update refuses where nothing is installed', (t) => {
+test('upgrade refuses where nothing is installed', (t) => {
   const { root } = legacyProject(t);
-  refused(root, 'update', /^honest-docs-update: not installed here: run \/honest-docs:init\n/);
+  refused(root, 'upgrade', /^honest-docs-upgrade: not installed here: run \/honest-docs:init\n/);
 });
 
-test('update refuses a copy newer than the plugin', (t) => {
+test('upgrade refuses a copy newer than the plugin', (t) => {
   const { root } = legacyProject(t);
   runInstall(root, 'init');
   const manifest = path.join(root, COPY, 'manifest.json');
   writeFileSync(manifest, JSON.stringify({ ...readJson(manifest), version: '9.0.0' }));
   commitAll(root);
-  refused(root, 'update', new RegExp(`^honest-docs-update: this repo's copy is 9\\.0\\.0, the plugin is ${PLUGIN_VERSION.replaceAll('.', '\\.')}: run claude plugin update\\n`));
+  refused(root, 'upgrade', new RegExp(`^honest-docs-upgrade: this repo's copy is 9\\.0\\.0, the plugin is ${PLUGIN_VERSION.replaceAll('.', '\\.')}: run claude plugin update\\n`));
 });
 
 test('a settings.json that is not a JSON object, or not JSON: refused', (t) => {
@@ -260,7 +260,7 @@ test('a broken config: exit 2, nothing written', (t) => {
 
 // The copy: hand edits, line endings, repair, a crash.
 
-test('a copied file changed by hand: update exits 1 with a diff, writes nothing; --force overwrites it', (t) => {
+test('a copied file changed by hand: upgrade exits 1 with a diff, writes nothing; --force overwrites it', (t) => {
   const { root } = legacyProject(t);
   runInstall(root, 'init');
   const file = path.join(root, COPY, 'core', 'gate.mjs');
@@ -268,11 +268,11 @@ test('a copied file changed by hand: update exits 1 with a diff, writes nothing;
   writeFileSync(file, `${original}// a local tweak\n`);
   commitAll(root);
 
-  const run = refused(root, 'update', /^honest-docs-update: 1 file in \.claude\/honest-docs\/ changed by hand since honest-docs wrote it; rerun with --force to overwrite\n/);
+  const run = refused(root, 'upgrade', /^honest-docs-upgrade: 1 file in \.claude\/honest-docs\/ changed by hand since honest-docs wrote it; rerun with --force to overwrite\n/);
   assert.match(run.stderr, /^--- \.claude\/honest-docs\/core\/gate\.mjs \(yours\)\n\+\+\+ \.claude\/honest-docs\/core\/gate\.mjs \(\d+\.\d+\.\d+\)\n@@ /m);
   assert.match(run.stderr, /^-\/\/ a local tweak$/m);
 
-  const forced = runInstall(root, 'update', { args: ['--force'] });
+  const forced = runInstall(root, 'upgrade', { args: ['--force'] });
   assert.equal(forced.status, 0, forced.stderr);
   assert.equal(readFileSync(file, 'utf8'), original);
 });
@@ -282,7 +282,7 @@ test('a file added by hand to the copy counts as changed by hand', (t) => {
   runInstall(root, 'init');
   writeFiles(root, { [`${COPY}/core/mine.mjs`]: 'export {};\n' });
   commitAll(root);
-  const run = refused(root, 'update', /1 file in \.claude\/honest-docs\/ changed by hand/);
+  const run = refused(root, 'upgrade', /1 file in \.claude\/honest-docs\/ changed by hand/);
   assert.match(run.stderr, /^\+\+\+ \/dev\/null$/m);
 });
 
@@ -293,18 +293,18 @@ test('a copy checked out with CRLF matches its manifest: no hand edit reported',
     const full = path.join(root, COPY, file);
     writeFileSync(full, readFileSync(full, 'utf8').replace(/\n/g, '\r\n'));
   }
-  const run = runInstall(root, 'update');
+  const run = runInstall(root, 'upgrade');
   assert.equal(run.status, 0, run.stderr);
 });
 
-test('update at the same version repairs: a deleted copied file comes back', (t) => {
+test('upgrade at the same version repairs: a deleted copied file comes back', (t) => {
   const { root } = legacyProject(t);
   runInstall(root, 'init');
   rmSync(path.join(root, COPY, 'core', 'gate.mjs'));
-  const run = runInstall(root, 'update');
+  const run = runInstall(root, 'upgrade');
   assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stdout, new RegExp(`^honest-docs-update: wrote \\.claude/honest-docs/ \\(1 file changed\\)$`, 'm'));
-  assert.match(run.stdout, new RegExp(`^honest-docs-update: updated ${PLUGIN_VERSION.replaceAll('.', '\\.')} → ${PLUGIN_VERSION.replaceAll('.', '\\.')}$`, 'm'));
+  assert.match(run.stdout, new RegExp(`^honest-docs-upgrade: wrote \\.claude/honest-docs/ \\(1 file changed\\)$`, 'm'));
+  assert.match(run.stdout, new RegExp(`^honest-docs-upgrade: updated ${PLUGIN_VERSION.replaceAll('.', '\\.')} → ${PLUGIN_VERSION.replaceAll('.', '\\.')}$`, 'm'));
   assert.ok(existsSync(path.join(root, COPY, 'core', 'gate.mjs')));
 });
 
@@ -317,7 +317,7 @@ test('a crash between staging and the swap leaves the old copy whole and no stag
   assert.throws(
     () =>
       installInProcess(root, loadConfig(root), {
-        mode: 'update',
+        mode: 'upgrade',
         beforeSwap: () => {
           throw new Error('simulated crash');
         },
@@ -329,7 +329,7 @@ test('a crash between staging and the swap leaves the old copy whole and no stag
   assert.deepEqual(readdirSync(path.join(root, '.claude')).filter((f) => f.startsWith('honest-docs.')), ['honest-docs.json']);
 });
 
-test('update to a new version prints updated X → Y and only the CHANGELOG sections in range', (t) => {
+test('upgrade to a new version prints updated X → Y and only the CHANGELOG sections in range', (t) => {
   const { root, dir } = legacyProject(t);
   const changelog = [
     '# Changelog\n\n---\n',
@@ -339,9 +339,9 @@ test('update to a new version prints updated X → Y and only the CHANGELOG sect
     '## [0.1.8] — 2026-11-04\n\n- Before.\n',
   ].join('\n');
   assert.equal(runInstall(root, 'init', { pluginRoot: fakePlugin(dir, '0.2.0', changelog) }).status, 0);
-  const run = runInstall(root, 'update', { pluginRoot: fakePlugin(dir, '0.2.1', changelog) });
+  const run = runInstall(root, 'upgrade', { pluginRoot: fakePlugin(dir, '0.2.1', changelog) });
   assert.equal(run.status, 0, run.stderr);
-  assert.match(run.stdout, /^honest-docs-update: updated 0\.2\.0 → 0\.2\.1\n\n## \[0\.2\.1\] — 2026-12-01\n\n### Fixed\n\n- The second thing\.\n\n/m);
+  assert.match(run.stdout, /^honest-docs-upgrade: updated 0\.2\.0 → 0\.2\.1\n\n## \[0\.2\.1\] — 2026-12-01\n\n### Fixed\n\n- The second thing\.\n\n/m);
   assert.doesNotMatch(run.stdout, /\[0\.2\.0\]|\[0\.2\.2\]|\[0\.1\.8\]/);
   assert.equal(readJson(path.join(root, COPY, 'manifest.json')).version, '0.2.1');
 });
@@ -371,7 +371,7 @@ test('a hook edited by hand is kept, with a next: line showing both, and not ove
   writeFileSync(file, `${JSON.stringify(settings, null, 2)}\n`);
   const before = readFileSync(file, 'utf8');
 
-  const run = runInstall(root, 'update');
+  const run = runInstall(root, 'upgrade');
   assert.equal(run.status, 0, run.stderr);
   assert.equal(readFileSync(file, 'utf8'), before);
   assert.match(
@@ -388,7 +388,7 @@ test('a hook removed by hand is not added back, and a next: line says it is off'
   delete settings.hooks.PreToolUse;
   writeFileSync(file, `${JSON.stringify(settings, null, 2)}\n`);
 
-  const run = runInstall(root, 'update');
+  const run = runInstall(root, 'upgrade');
   assert.equal(run.status, 0, run.stderr);
   assert.equal(readJson(file).hooks.PreToolUse, undefined);
   assert.match(run.stdout, /^next: \.claude\/settings\.json: PreToolUse \(Bash\) hook hooks\/pre-tool\.mjs was removed by hand, so honest-docs \S+ left it out; tell the user it is off: /m);
@@ -402,13 +402,13 @@ test('a settings.json Prettier reformatted, content unchanged, is not rewritten'
   const formatted = readFileSync(file, 'utf8').replace(/\[\n\s+("[^"\n]+")\n\s+\]/g, '[$1]');
   assert.notEqual(formatted, readFileSync(file, 'utf8'));
   writeFileSync(file, formatted);
-  const run = runInstall(root, 'update');
+  const run = runInstall(root, 'upgrade');
   assert.equal(run.status, 0, run.stderr);
   assert.equal(readFileSync(file, 'utf8'), formatted);
   assert.doesNotMatch(run.stdout, /wrote \.claude\/settings\.json/);
 });
 
-test('an update that drops a hook removes it where it is as written, and keeps it where edited', () => {
+test('an upgrade that drops a hook removes it where it is as written, and keeps it where edited', () => {
   const next = copyHooks();
   const previous = structuredClone(next);
   previous.Notification = [{ hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PROJECT_DIR}/.claude/honest-docs/hooks/gone.mjs'] }] }];
@@ -446,7 +446,7 @@ test('.prettierignore: appended once; one with .claude/ untouched; none, not cre
   const { root } = legacyProject(t, { '.prettierignore': 'node_modules' });
   runInstall(root, 'init');
   assert.equal(read(root, '.prettierignore'), `node_modules\n${COPY}/\n${STATE}/\n`);
-  const second = runInstall(root, 'update');
+  const second = runInstall(root, 'upgrade');
   assert.doesNotMatch(second.stdout, /prettierignore/);
   assert.equal(read(root, '.prettierignore'), `node_modules\n${COPY}/\n${STATE}/\n`);
 
@@ -496,7 +496,7 @@ test('warnings: files git tracks in the state folder, and a moved stateDir or lo
   assert.equal(existsSync(path.join(moved.root, STATE)), false);
 });
 
-test('update names the state and logs of earlier versions, only those of honest-docs, and deletes nothing', (t) => {
+test('upgrade names the state and logs of earlier versions, only those of honest-docs, and deletes nothing', (t) => {
   const { root } = legacyProject(t, { '.gitignore': 'artifacts/\n' });
   runInstall(root, 'init');
   commitAll(root);
@@ -509,7 +509,7 @@ test('update names the state and logs of earlier versions, only those of honest-
     'artifacts/logs/guard-sh.log': 'x\n',
   };
   writeFiles(root, earlier);
-  const run = runInstall(root, 'update');
+  const run = runInstall(root, 'upgrade');
   assert.match(
     run.stderr,
     /^warning: honest-docs no longer reads the state and logs of earlier versions; delete them when you no longer need them: artifacts\/claude-hooks\/honest-docs\/, artifacts\/logs\/events\.jsonl, artifacts\/logs\/guard-gate-\*\.log \(2 files\)$/m
@@ -549,7 +549,7 @@ test('acceptance: init right after create-next-app exits 0, and so does the docs
   assert.equal(check.status, 0, check.stderr);
 });
 
-// In a session: K8 and an update under the copy's own hooks.
+// In a session: K8 and an upgrade under the copy's own hooks.
 
 test('K8: install from Bash in a session without hooks, then a formatting Bash: the stop does not block, the next broken link does', (t) => {
   const { root } = tmpRepo(t, {
@@ -583,7 +583,7 @@ test('K8: install from Bash in a session without hooks, then a formatting Bash: 
   assert.doesNotMatch(second.stderr, /no such file: a\.md/);
 });
 
-test('update in a session running the copy hooks: the stop renews the start set, does not block on the docs, guards only attributed files', (t) => {
+test('upgrade in a session running the copy hooks: the stop renews the start set, does not block on the docs, guards only attributed files', (t) => {
   const { dir, root } = legacyProject(t, { 'src/a.ts': 'export const a = 1;\n' });
   const record = path.join(dir, 'guard-calls.jsonl');
   const guard = path.join(dir, 'guard.mjs');
@@ -597,7 +597,7 @@ test('update in a session running the copy hooks: the stop renews the start set,
   assert.equal(readJson(sessionPath(root, 'upd', 'start.json')).version, '0.2.0');
   session.write('src/a.ts', 'export const a = 2;\n');
   writeFiles(root, { 'src/editor.ts': 'export const e = 1;\n' }); // the user's editor: not the session's
-  session.bash(() => assert.equal(runInstall(root, 'update', { pluginRoot: fakePlugin(dir, '0.2.1') }).status, 0));
+  session.bash(() => assert.equal(runInstall(root, 'upgrade', { pluginRoot: fakePlugin(dir, '0.2.1') }).status, 0));
   session.write('_docs/doc.md', `${GOOD_DOC}See [gone](gone.md).\n`);
 
   const stop = session.stop();

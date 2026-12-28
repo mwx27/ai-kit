@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// /honest-docs:init and /honest-docs:update (core/install.mjs):
+// /honest-docs:init and /honest-docs:upgrade (core/install.mjs):
 //
-//   node install.mjs --mode init|update [--force] [--docs-dir <folder>]
+//   node install.mjs --mode init|upgrade [--force] [--docs-dir <folder>]
 //   node install.mjs --preflight
 //
 // --docs-dir, init only, sets docsDir in the config init creates (core/install.mjs).
@@ -12,7 +12,7 @@
 // judges the repository holding the current folder, or outside a repository the current folder
 // itself, with the same output and `ignored` empty; init then refuses for want of git.
 //
-// Prints what it wrote, then `honest-docs-init: installed X` or `honest-docs-update: updated X → Y`
+// Prints what it wrote, then `honest-docs-init: installed X` or `honest-docs-upgrade: updated X → Y`
 // with the CHANGELOG sections in between, then `next:` lines for the agent and `warning:` lines
 // for the user. It ends with the new copy's docs-check count, which never changes the exit code.
 //
@@ -26,7 +26,7 @@ import { preflight } from '../core/preflight.mjs';
 import { runDocsCheck } from '../core/problems.mjs';
 import { SETTINGS_FILE } from '../core/settings-merge.mjs';
 
-const USAGE = 'usage: install.mjs --mode init|update [--force] [--docs-dir <folder>] | --preflight';
+const USAGE = 'usage: install.mjs --mode init|upgrade [--force] [--docs-dir <folder>] | --preflight';
 
 const args = process.argv.slice(2);
 if (args.includes('--preflight')) {
@@ -54,7 +54,7 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--docs-dir') docsDir = args[++i] ?? '';
   else mode = '';
 }
-if (!['init', 'update'].includes(mode)) {
+if (!['init', 'upgrade'].includes(mode)) {
   console.error(USAGE);
   process.exit(2);
 }

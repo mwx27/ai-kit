@@ -1,4 +1,4 @@
-# docs-audit: a project without init
+# audit: a project without init
 
 Only the truth of the docs is judged. These replace what `SKILL.md` says:
 

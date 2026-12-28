@@ -1,11 +1,11 @@
-// What /honest-docs:init and /honest-docs:update write into a project besides the copy and the hooks
+// What /honest-docs:init and /honest-docs:upgrade write into a project besides the copy and the hooks
 // (core/install.mjs), and the check docs-check runs on it.
 //
 //   .claude/rules/docs.md   templates/docs.md with the config's docsDir and index.file filled in, and
 //                           its Last Updated paragraph left out when `lastUpdated` is false;
 //                           the plugin is its only author, so it is overwritten, and its last line
 //                           stamps the plugin version. The check compares the rest of the text, not
-//                           the stamp, so an update that leaves the rule alone does not fail it
+//                           the stamp, so an upgrade that leaves the rule alone does not fail it
 //   .claude/honest-docs.json  a skeleton, written only when the project has none (init only)
 //   index.file (CLAUDE.md)  two fragments — the `Read` line and the docs policy — each replaced
 //                           where it stands by its current version; the rest of the file is the
@@ -30,11 +30,11 @@
 // is the project's, left untouched, with a note saying so.
 //
 // No doc in docsDir is written to: the Stop gate adds the Last Updated line (core/last-updated.mjs),
-// and init says so in a note. With `lastUpdated` false, init and update name the docs in docsDir,
+// and init says so in a note. With `lastUpdated` false, init and upgrade name the docs in docsDir,
 // outside the `undated` folders, that still carry a line in a `next:` line, since nothing updates it
 // and only the user can say whether it goes.
 //
-// Without index.file, init creates it, and update reports it missing: there someone removed it. A
+// Without index.file, init creates it, and upgrade reports it missing: there someone removed it. A
 // CLAUDE.md init creates beside an AGENTS.md opens with `@AGENTS.md`, since Claude Code reads
 // AGENTS.md only where no CLAUDE.md exists, and the import is the form its memory docs give for
 // keeping both; any other gets a title, the project folder's name.
@@ -192,7 +192,7 @@ function missingDocsDirWarning(root, config) {
   return (
     `docsDir "${config.docsDir}" does not exist, so the docs check scans no docs there; ` +
     (shown.length > 0 ? `folders holding .md files: ${shown.join(', ')}. ` : 'no folder holds .md files. ') +
-    `Set docsDir in ${CONFIG_FILE}, then run /honest-docs:update.`
+    `Set docsDir in ${CONFIG_FILE}, then run /honest-docs:upgrade.`
   );
 }
 
@@ -219,7 +219,7 @@ function newIndexText(root, indexFile) {
 /**
  * Plans the writes without making any. Returns `{ writes: [{ file, text }], notes, warnings, errors }`:
  * a write for each file whose content changes, and an error for each fragment found twice or more, or
- * found nowhere after the first run. `mode` is init or update: only init creates a missing index.file.
+ * found nowhere after the first run. `mode` is init or upgrade: only init creates a missing index.file.
  */
 export function planInit(root, config, { mode = 'init' } = {}) {
   const writes = [];
@@ -245,7 +245,7 @@ export function planInit(root, config, { mode = 'init' } = {}) {
   if (config.lastUpdated && mode === 'init')
     notes.push(
       `a doc in ${config.docsDir}/ gets a **Last Updated:** line when the agent next edits it; ` +
-        `to turn that off, set "lastUpdated": false in ${CONFIG_FILE} and run /honest-docs:update`
+        `to turn that off, set "lastUpdated": false in ${CONFIG_FILE} and run /honest-docs:upgrade`
     );
 
   const indexFile = config.index.file;
@@ -340,11 +340,11 @@ const ruleWords = (text) => words(text.trimEnd().split('\n').slice(0, -1).join('
  * What docs-check reports as `init`: `{ file, message, related }` per problem, `related` the other
  * files whose change can cause it (the config renders the rule). It compares text, not version
  * numbers, so a plugin update that changes neither the rule nor a fragment reports nothing. The fix
- * it names is /honest-docs:update where the project holds a copy, since init refuses there.
+ * it names is /honest-docs:upgrade where the project holds a copy, since init refuses there.
  */
 export function checkInit(root, config) {
   const problems = [];
-  const rerun = existsSync(path.join(root, COPY_DIR, MANIFEST)) ? 'run /honest-docs:update' : 'run /honest-docs:init';
+  const rerun = existsSync(path.join(root, COPY_DIR, MANIFEST)) ? 'run /honest-docs:upgrade' : 'run /honest-docs:init';
   const rulePath = path.join(root, DOCS_RULE);
   if (!existsSync(rulePath)) {
     problems.push({ file: DOCS_RULE, message: `missing — ${rerun}`, related: [CONFIG_FILE] });

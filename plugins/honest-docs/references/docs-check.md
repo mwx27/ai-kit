@@ -41,13 +41,13 @@ one. A doc with no line passes.
 
 `init` exists because the rule and the fragments are files the project edits, apart from the copy
 that writes them. It compares text, never version numbers: the rule's last line, the stamp naming
-the version that wrote it, is left out of the comparison, so an update that changes neither the
+the version that wrote it, is left out of the comparison, so an upgrade that changes neither the
 rule nor a fragment reports nothing. Whitespace is ignored in the rule as in the fragments, so the project's
 formatter may rewrap it. A fragment's current version is the newest file in
 `.claude/honest-docs/templates/fragments/<name>/` not above the copy's version, and it counts as present
 when its words appear in order with any whitespace between them, so a rewrap passes and a changed
 word does not. Every problem it reports names the rule or the fragment that differs, and all but a
-fragment present twice say what to run: `/honest-docs:update` where the project holds a copy,
+fragment present twice say what to run: `/honest-docs:upgrade` where the project holds a copy,
 `/honest-docs:init` where it does not.
 
 `covers` asks git for tracked plus untracked-but-not-ignored files, so a doc written with a feature
@@ -163,4 +163,4 @@ plain text on GitHub and is not reported.
 
 It verifies that references resolve, never that a sentence is true: a doc claiming a filter matches
 on message text when the code uses a predicate passes every check here. Semantic drift needs a
-reader — a person, or an agent running `/honest-docs:docs-audit`.
+reader — a person, or an agent running `/honest-docs:audit`.

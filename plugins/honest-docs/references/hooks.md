@@ -8,7 +8,7 @@ as in [`instruction-channels.md`](instruction-channels.md). The instruction log 
 ## Where they live
 
 The checks run from a copy in the project, `.claude/honest-docs/`, which `/honest-docs:init` writes
-and `/honest-docs:update` brings to the plugin's version. Both merge the copy's hooks into the
+and `/honest-docs:upgrade` brings to the plugin's version. Both merge the copy's hooks into the
 project's `.claude/settings.json`, each as `node ${CLAUDE_PROJECT_DIR}/.claude/honest-docs/hooks/<x>.mjs`,
 and leave every other hook and key there as it is; the list of events, matchers and timeouts is
 `HOOK_SET` in `.claude/honest-docs/core/settings-merge.mjs`. The hooks therefore run for whoever
@@ -31,7 +31,7 @@ The plugin keeps one hook of its own, SessionStart in `<plugin_root>/hooks/hooks
 | ------------------------------------------- | ---------------------------------- |
 | no `.claude/honest-docs.json`               | none: it does not use honest-docs  |
 | a config, no `.claude/honest-docs/manifest.json` | run `/honest-docs:init`       |
-| a copy older than the plugin                | run `/honest-docs:update`          |
+| a copy older than the plugin                | run `/honest-docs:upgrade`         |
 | a copy newer than the plugin                | run `claude plugin update`         |
 | the same version                            | none                               |
 
@@ -54,7 +54,7 @@ session nothing has changed in for 30 days; a session resumed after that starts 
 start set ([below](#sessionstart-the-start-set)). The logs stay: they are measurements.
 
 A `stateDir` or `logDir` moved elsewhere gets no `.gitignore`: the project chose the place, and
-init and update warn when git does not ignore it. They also warn about files git tracks there, and
+init and upgrade warn when git does not ignore it. They also warn about files git tracks there, and
 name what 0.2.0 and earlier left in `artifacts/` (`artifacts/claude-hooks/honest-docs/` and
 honest-docs' own files in `artifacts/logs/`), which nothing reads now; they delete nothing.
 
@@ -159,7 +159,7 @@ it; a file that merely stopped matching is not seen.
   blocked, and neither is one whose user edits in an editor files it never touched.
 - No start set — hooks added mid-session, a first install, a SessionStart docs-check that failed:
   the first Stop takes one from the current problems and does not block on the docs.
-- A start set taken by another version of the copy (`/honest-docs:update` mid-session): the Stop
+- A start set taken by another version of the copy (`/honest-docs:upgrade` mid-session): the Stop
   takes a new one, since a stricter check is not the session making things worse.
 - Either way the start set holds what is there at that Stop, any problem the session already made
   included, and none of them blocks for the rest of the session; the `systemMessage` says so, with
@@ -230,8 +230,8 @@ fence is taken for the doc's own: it is rewritten, and none is added.
 
 **`"lastUpdated": false` in `.claude/honest-docs.json` turns the line off**: the gate writes none and
 docs-check does not look at it. The docs rule tells the agent about the line, so run
-`/honest-docs:update` after changing the switch either way; until then docs-check reports the rule
-under `init`. Lines already in the docs stay, with a date nothing updates: init and update name the
+`/honest-docs:upgrade` after changing the switch either way; until then docs-check reports the rule
+under `init`. Lines already in the docs stay, with a date nothing updates: init and upgrade name the
 docs that have one in the docs folder, outside `undated`, for the agent to ask the user whether to
 delete them. A line anywhere else is not named.
 

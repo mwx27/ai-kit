@@ -1,4 +1,4 @@
-# docs-audit: checking the sentences the audit wrote
+# audit: checking the sentences the audit wrote
 
 A sentence written to correct a false one can be false too, and its author is the last to see it.
 
