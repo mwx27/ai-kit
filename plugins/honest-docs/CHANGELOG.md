@@ -6,6 +6,38 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and th
 
 ---
 
+## [0.2.4] — 2026-12-28
+
+After this update docs-check may report problems that were in your docs all along: it now reads links with a title, `[ref]: …` definitions, and script names that mix in capitals or dots, and it no longer takes a `#` line in a code block for a heading. They count as from before the session, so the end-of-turn check does not block on them, unless your own check script runs docs-check itself.
+
+Thanks to Martyna Kazimierczuk ([@NolaKa](https://github.com/NolaKa)) for the review of 0.2.3 that this release started from.
+
+### Changed
+
+- **The Last Updated line is written only by the end-of-turn check.** A doc in the docs folder without the line gets it when the agent next edits the doc; [`references/hooks.md`](references/hooks.md#last-updated-stamps) names the few that do not. `/honest-docs:init` and `/honest-docs:update` no longer add lines to existing docs, and docs-check no longer fails a doc without one, only a doc with more than one.
+- **A backticked path into a top-level folder that was renamed or deleted is reported**, until that change is committed. Before, such a path was skipped as soon as its first folder was gone.
+
+### Added
+
+- **`"lastUpdated": false`** in `.claude/honest-docs.json` turns the Last Updated line off. Run `/honest-docs:update` after changing it. Lines already in the docs folder are deleted only if you agree.
+- **The README says** that the plugin needs Node 18 or later, where to start a session, and how to take the checks out of a project. CI runs the tests on Node 18 too.
+
+### Fixed
+
+- **Working links reported as broken:** to headings with letters outside English, to the second of two equal headings, to files with `%20` in the link, to a file from the repo root (`/README.md`), and to addresses such as `tel:`. A link inside a fenced code block is now an example and is not followed.
+- **A nested repo, worktree, submodule or linked folder that `git status` listed turned off the tracking of everything Bash changed.** Now only what changes inside it is not tracked; a linked folder counts only when it points outside the project.
+- **Wildcards inside braces in `covers:`** (`{src/**,lib/**}`) work. `**` there used to stop docs-check with an error.
+- **A date line written `**Last Updated**:`** is recognised, instead of getting a second line above it.
+- **A doc that is not UTF-8 is no longer rewritten** when it is dated, which damaged its characters.
+
+### Known limitations
+
+- Working links to some headings are still reported: underlined or indented ones, ones with closing `#`s, and ones holding a link or `_emphasis_` ([`references/docs-check.md`](references/docs-check.md)).
+- A date in another form, such as `Last updated: 2026-01-01`, is not recognised, so the doc gets a second one ([`references/hooks.md`](references/hooks.md#last-updated-stamps)).
+- A doc edited and committed within one turn is committed with its old date, or with none ([`references/hooks.md`](references/hooks.md#limits)).
+
+---
+
 ## [0.2.3] — 2026-12-12
 
 ### Changed
