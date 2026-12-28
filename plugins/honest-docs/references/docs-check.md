@@ -82,7 +82,8 @@ reported as missing instead. A link to a GitHub line anchor, `#L12` or `#L12-L30
 (yarn's and pnpm's docs say so), so `yarn tsc` names no script, is no error, and is left alone.
 `yarn run X` and `bun run X` can run a binary too (their docs say so), so a doc naming
 `yarn run tsc` is reported. A name in capitals only (`npm run X`) is a placeholder and is left alone,
-and so is a pattern (`build:*`).
+and so are a pattern (`build:*`, `build:<name>`) and a command with a flag before the name
+(`npm run --silent build`), where the name cannot be told from the flag's value.
 
 A project without `package.json` gets every script its docs run reported under `scripts`, as
 `no package.json`, and nothing when they name none. Without the index file, `index` reports that
