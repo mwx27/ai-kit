@@ -15,7 +15,7 @@ prompt that this file may be opened.
 Judge the sentences below, from <doc> in this repo, against the code. They were just written and may be
 wrong. Read each where it stands in the doc and check everything it says: every item it names, every
 item of a list. For a link, check that its target states what the sentence sends the reader there for.
-Change nothing. Read files with `Read`, search with `git grep -n --untracked`, open nothing under
+Change nothing. Read files with `Read`, search with `git grep -n --untracked <text> -- :/`, open nothing under
 `node_modules/`. Reply with one row per sentence and nothing else:
 sentence | T, F or U | evidence with `file:line`.
 

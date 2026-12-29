@@ -23,10 +23,11 @@ included, and one line says they could not be told apart.
 
 **Before init**, in a project with neither `.claude/honest-docs.json` nor `.claude/honest-docs/`, both
 scripts run from the plugin, `node <plugin_root>/scripts/docs-check.mjs`. Nothing there says which files
-are docs, so they read every Markdown file git tracks or would track, except under `node_modules/` and
-those named `changelog.md` in any case: a changelog names what is gone. Only `links`, `anchors`, `paths`
-and `scripts` are checked; the other four are about what honest-docs itself adds. Without git the
-scripts read only the default places above.
+are docs, so they read every Markdown file git tracks or would track, except under `node_modules/`,
+those named `changelog.md` in any case, since a changelog names what is gone, and a symlink to another of
+these files, which would be read twice; a heading anchor in a link to that symlink is not checked. Only
+`links`, `anchors`, `paths` and `scripts` are checked; the other four are about what honest-docs itself
+adds. Without git the scripts read only the default places above.
 
 The rule half of `index` reads only the Rules section of the index file: other sections link rules
 as pointers, and a rule linked only there is still missing from the index.

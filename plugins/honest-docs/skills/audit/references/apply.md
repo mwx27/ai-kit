@@ -36,10 +36,10 @@ If nothing has a number, say so, give the lines that follow the numbers, and sto
 
 With `--fix`, neither ask this nor suggest `git add`: apply all, without a stop.
 
-If a doc with a number has changes that are not staged (`git status --short`), suggest above the question,
-with the command, that the user first runs `git add` on it: `git diff` then shows only what the audit
-changed. Never run it yourself. Leave out a doc that has staged changes as well, since the command would
-undo how the user split them.
+If a doc with a number has changes that are not staged (`git status --short -uall`), suggest above the question,
+with the command, that the user first runs `git add` on it, `cd <root> &&` in front where the session is in a
+subfolder: `git diff` of that doc then shows only what the audit changed. Never run it yourself. Leave out a
+doc that has staged changes as well, since the command would undo how the user split them.
 
 Then ask one question with `AskUserQuestion`, in the language of the conversation, with the numbers
 of this report in place of the ones here:
@@ -53,7 +53,7 @@ of this report in place of the ones here:
    them below, e.g. 1, 2, 6. If you pick both kinds, I stop for a commit after the deletions.
 
 "All" is what stands under "To delete" and "False". There is nothing to split when only one of the two has
-anything, or when a doc to change already differs from `HEAD` (`git status --short`), since a commit of the
+anything, or when a doc to change already differs from `HEAD` (`git status --short -uall`), since a commit of the
 deletions would take those changes along. Then leave the first answer out, and call the second **All
 (Recommended)**, and name no commit in it or in its description; in the second case its description adds that
 the docs already hold uncommitted changes. In both cases the last sentence of the third answer goes too. When
@@ -82,7 +82,7 @@ last message_ says.
    check: its target was read for the report.
 6. Suggest the commit.
 
-Edit with the `Edit` tool, one change per call, never a script, so each change is visible and logged.
+Edit with the `Edit` tool, one change per call, never a script, so each change is visible.
 Find a passage by its text, since the lines have moved. If it no longer reads as in the report, leave it
 and say so. Change docs only, and never a `Last Updated` line.
 

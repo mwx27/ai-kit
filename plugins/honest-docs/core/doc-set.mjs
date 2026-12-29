@@ -7,7 +7,7 @@
 // Without git (not a repo, no binary, a failing call) the folders are walked on disk instead, and the
 // caller says that ignored files could not be told apart.
 import { execFileSync } from 'node:child_process';
-import { existsSync, lstatSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { initHasRun, skippedPath } from './config.mjs';
 import { posixPath } from './posix-path.mjs';
@@ -55,12 +55,26 @@ const isProjectDoc = (file) => {
 
 /**
  * The `{ dirs, files }` docs-check and docs-grep pass to docSet: the config's `scan`, or before init,
- * when nothing says which files are docs, every project doc in `listed` (listRepoFiles(root)). Without
- * git `scan` stands: a walk of the disk would take the docs of ignored folders for the project's.
+ * when nothing says which files are docs, every project doc in `listed` (listRepoFiles(root)), except a
+ * symlink to another of them (`CLAUDE.md` to `AGENTS.md`), which would be read twice. Without git
+ * `scan` stands: a walk of the disk would take the docs of ignored folders for the project's.
  */
 export function docScope(root, config, listed) {
   if (initHasRun(root) || !listed) return config.scan;
-  return { dirs: [], files: listed.filter(isProjectDoc) };
+  const files = listed.filter(isProjectDoc);
+  const named = new Set(files);
+  // `root` may be reached through a symlink too, so both sides are real paths.
+  const realRoot = realpathSync.native(root);
+  const repeatsAnother = (file) => {
+    const full = path.join(root, file);
+    try {
+      return lstatSync(full).isSymbolicLink() && named.has(posixPath(path.relative(realRoot, realpathSync.native(full))));
+    } catch {
+      // Gone from disk, or a symlink to nothing: docSet tells the two apart.
+      return false;
+    }
+  };
+  return { dirs: [], files: files.filter((file) => !repeatsAnother(file)) };
 }
 
 /**
