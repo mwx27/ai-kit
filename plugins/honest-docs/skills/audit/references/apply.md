@@ -2,10 +2,10 @@
 
 ## The short report
 
-It comes last, after the files with the full report are written, so that it stands right above the question:
-in the language of the conversation, one line per number, in this shape. When the rows come from more than one
-doc, each line starts with its doc; when more than one file was written, the last line names the folder. Leave
-out a heading, a count or a line with nothing to say.
+It stands right above the question: in the language of the conversation, one line per number, in this shape.
+With several docs in the audit each line starts with its doc, and the last line names the folder. A row for
+a doc outside the audit stands after the others of its kind, under a line that names that doc. Leave out a
+heading, a count or a line with nothing to say.
 
 ~~~
 _docs/auth.md: 4 deletions, 3 false, 2 for you to decide
@@ -16,6 +16,9 @@ To delete
 False, to fix
 5  l. 23, a session lasts 30 days → 14 days, config.ts:9
 …
+Also in _docs/api.md, which you did not ask to check
+7  l. 41, a session lasts 30 days → 14 days, config.ts:9
+
 For you to decide, not part of "all"
 8  l. 58, delete? · api.md:30 states the same fact, either place fits
 9  l. 70, two readings · "signing out clears the data" → "signing out removes the token, the cache stays"
@@ -33,10 +36,10 @@ If nothing has a number, say so, give the lines that follow the numbers, and sto
 
 With `--fix`, neither ask this nor suggest `git add`: apply all, without a stop.
 
-If a doc with a number under "To delete" or "False" has changes that are not staged (`git status --short`), suggest
-above the question, with the command, that the user first runs `git add` on it: `git diff` then shows only
-what the audit changed. Never run it yourself. Leave out a doc that has staged changes as well, since the
-command would undo how the user split them.
+If a doc with a number has changes that are not staged (`git status --short`), suggest above the question,
+with the command, that the user first runs `git add` on it: `git diff` then shows only what the audit
+changed. Never run it yourself. Leave out a doc that has staged changes as well, since the command would
+undo how the user split them.
 
 Then ask one question with `AskUserQuestion`, in the language of the conversation, with the numbers
 of this report in place of the ones here:
@@ -66,10 +69,13 @@ Unless you have run docs-check yourself in this audit, run it before the first e
 reported then. A subagent's run does not count.
 
 1. Deletions first, in every doc: the chosen numbers from "To delete", and the doubtful ones chosen.
-   Run docs-check and repair the links they broke.
+   Run docs-check and repair the links the deletions broke, in whatever doc they are: point each at what
+   replaced the passage or, where nothing did, keep its words and drop the link. With `--fix`, change no doc
+   outside the audit for this: where one links to a heading of the passage, keep that heading, and under it
+   say where the fact lives now.
 2. In separate commits, stop here: suggest the commit and wait until the user says to go on. Chosen
-   numbers that hold both deletions and fixes go in separate commits too, unless a doc to change already
-   differed from `HEAD`.
+   numbers that hold both deletions and fixes go in separate commits too, unless the question left that
+   answer out because a doc already differed from `HEAD`.
 3. Then the fixes in what is left: each chosen F, and each chosen R, is replaced by its "instead". Skip one
    whose sentence went with a deletion.
 4. Run docs-check. It may report nothing that it did not report before the first edit, and none of the
@@ -85,9 +91,13 @@ and say so. Change docs only, and never a `Last Updated` line.
 
 ## The last message
 
-What was applied, by number, and what was left. What stood under "To delete" and was not chosen, and after
-`--only-deletions` a doubtful passage too, stays in the doc, and nobody checked whether it is true: say
-which, and offer to check it. After `--fix`, name what is left for the user to decide, by number.
+What was applied, by number, and what was left. Then every change the report did not show, with its doc: a
+sentence corrected after the check, word for word, and each repaired link. Name a doc of which only headings
+are left. What stood under "To delete" and was not chosen, and after `--only-deletions` a doubtful passage
+too, stays in the doc, and nobody checked whether it is true: say which, and offer to check it. After
+`--fix`, name what is left for the user to decide, by number, and offer to apply the numbers they type.
+Begin with the docs outside the audit: say plainly that each needs a fix too, what is wrong there and what
+would stand there instead.
 
 ## The commit message
 

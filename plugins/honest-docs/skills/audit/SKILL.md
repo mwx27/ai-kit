@@ -22,22 +22,25 @@ answered the question what to apply.
 Paths below are the defaults. Where the project's `.claude/honest-docs.json` sets `docsDir`,
 `undated`, `scan` or `docsAudit`, `Read` it first and use its values instead.
 
-Docs are the Markdown files under `_docs/` (not the `undated` folders), `.claude/rules/` and
-`.claude/skills/`, plus `CLAUDE.md` and `README.md`.
+Docs are the Markdown files on disk that git does not ignore, under `_docs/` (not the `undated` folders),
+`.claude/rules/` and `.claude/skills/`, plus `CLAUDE.md` and `README.md`.
 
 The reference pages linked below write `<plugin_root>` for `${CLAUDE_PLUGIN_ROOT}` and `<skill_dir>`
 for `${CLAUDE_SKILL_DIR}`.
 
 - `<doc>…` — each named doc, every line.
-- `--uncommitted` — every doc that differs from `HEAD` or is untracked; only the changed lines
+- `--uncommitted` — every doc that `git diff HEAD --name-only --diff-filter=d` or
+  `git ls-files -o --exclude-standard --full-name ':/*.md'` lists; only the changed lines
   (`git diff HEAD -U0`), a whole file if it is new. A changed line inside a code block, list, table
   or paragraph pulls in the whole block.
 - `--all` — every doc, every line.
 - `--fix` — added to any line of this list: skip the question what to apply, and apply at once everything
-  the report puts under "To delete" and "False". The questions about the number of docs and about
+  the report puts under "To delete" and "False", but only in the docs this list selects. What it found in
+  another doc keeps its number and is left to the user. The questions about the number of docs and about
   `node_modules` are still asked.
-- `--only-deletions` — added to any line of this list: do step 1 only, without docs-check and without
-  a verdict on anything, and report tables 2 and 3.
+- `--only-deletions` — added to any line of this list: do step 1 only, without docs-check and without a
+  verdict on anything, and report tables 2 and 3. Leave out the docs that step 1 skips, and name them above
+  the short report.
 - No argument — the file open in the editor, every line, if the IDE sent its path with the
   prompt and it is a doc. Anything else — no path, a code file, an unknown flag — ask which of
   `<doc>…`, `--uncommitted` and `--all`, and do nothing until answered.
@@ -68,9 +71,7 @@ its blind spots are in [`docs-check.md`](${CLAUDE_PLUGIN_ROOT}/references/docs-c
 with no fact about the code, facts about services outside the repo that the repo does not state itself
 (a library is not a service: see step 2), history. A `covers:` or `paths:` glob is a claim too:
 `docs-check` only proves a `covers:` glob matches something, and nothing checks `paths:` — judge
-whether each names the code the doc or rule is about. When a rule loads, and why a glob that names
-the wrong code fails silently, is in
-[`instruction-channels.md`](${CLAUDE_PLUGIN_ROOT}/references/instruction-channels.md).
+whether each names the code the doc or rule is about.
 
 Nothing under `node_modules/` is opened — no `Read`, no `grep` of its contents — until the user
 selects it in a round, the first step of _Report_: it is large and costly to read, it changes with every
@@ -87,13 +88,19 @@ their lines (`ls`, `find -name`, `wc -l`).
      a code block whose lines are copied from a repo file, and a section on where the project stands
      (`Not implemented yet`, `What's not in scope`, a phased roadmap) unless it names what would change
      each answer;
-   - a copy of a fact whose other home, a doc or a commit message, you have read and which states it;
+   - a copy of a fact that fits another doc better, when you have read that doc and it states the fact, or of
+     one that a commit message you have read states;
    - what one place in the code, a `file:line` you have read, shows in a minute to anyone who opens it.
 
-   A passage that holds a reason, a trap or a warning is not on this list, unless another doc you have
-   read states that reason, trap or warning too. If one sentence of a block holds it, only the rest goes.
-   On neither list: the opening paragraph that says what a feature or module is for, and a flow that takes
-   more than one file to see. The norm asks for both.
+   Of two docs that state a fact, the one about its subject keeps it: where someone about to change that code
+   would look first, going by what the doc says it is for and by its `covers:`. If that is this doc, the copy
+   here stays, and the row is for the copy in the other doc. A line in `.claude/rules/`, `.claude/skills/`,
+   `CLAUDE.md` or `README.md` never makes a doc's passage the copy: it restates the doc.
+
+   A passage that holds a reason, a trap or a warning is not on this list, unless the doc that keeps the
+   fact, which you have read, states that reason, trap or warning too. If one sentence of a block holds it,
+   only the rest goes. On neither list: the opening paragraph that says what a feature or module is for, and
+   a flow that takes more than one file to see. The norm asks for both.
 
    **Doubtful** — the user decides: whatever else the norm would remove. A fact with no other home, one
    that two places could equally keep, a trap told again only in a code comment, library basics.
@@ -102,25 +109,32 @@ their lines (`ls`, `find -name`, `wc -l`).
    it, otherwise nothing. `Read` the target first and check it states the fact; if it only points on,
    link where the fact is. A target under `node_modules/` is not opened: the home is the library's name.
 
-   What is to delete gets no verdict in step 2. If you saw that it is false, say so in its row. A
-   doubtful passage may stay, so it does get one, and an F there has a row in table 1 as well.
+   If nothing but headings would be left of a doc, say so once above the short report. The audit removes no
+   file: that, and the doc's line in the index, is for the user.
+
+   What is to delete gets no verdict in step 2. If you saw that it is false, say so in its row and, without
+   `--only-deletions`, take its symbols through step 3 as for an F: the doc that keeps the fact may say the
+   same. A doubtful passage may stay, so it does get one, and an F there has a row in table 1 as well.
 
    In `.claude/rules/`, `.claude/skills/`, `CLAUDE.md` and `README.md` a restatement of a doc is by
    design: skip this step, judge it like any other claim and check it agrees with the doc.
 2. **Every remaining claim against the code.** Run docs-check once, before the first doc. A problem it
-   reports on a line in scope, a line number in a path included, or in the `covers:` of a doc in scope is
-   an F once you have checked it yourself. An `index`, `init` or `updated` problem gets no row: name it
-   once, at the end of the short report.
+   reports on a line in scope, a line number in a path included, or in the `covers:` of a doc in scope is an
+   F once you have checked it yourself. Any other problem gets no row, an `index`, `init` or `updated` one
+   and one outside the lines in scope alike: name each once, at the end of the short report, and above five
+   of one check give only their number.
 
    Check every item a claim names, not the first few. For a list that reads as complete, find the full
    set in the code — the array, union, switch, the calls — and compare item by item: a missing item
    leaves nothing to search for.
-   Verdict **T** with the `file:line` of every item — for a complete list, of the whole set —
-   **F** with the `file:line` that shows what the code does instead, **U** with why the repo
-   cannot decide it, **R** when it depends on the reading (_Before an F_). When the repo states a
-   fact the code does not otherwise show — an issue number or URL in a comment, a config value — it
-   decides, except for what a library does (below): the doc agreeing is T, disagreeing is F, never
-   U. Where the code does otherwise, the code wins; say so in the report.
+   Verdict **T** with the `file:line` of every item — for a complete list, of the whole set — **F** with the
+   `file:line` that shows what the code does instead, **U** with why the repo cannot decide it, **R** when
+   it depends on the reading (_Before an F_). When the repo states a fact the code does not otherwise show —
+   an issue number or URL in a comment, a config value — it decides, except for what a library does (below):
+   the doc agreeing is T, disagreeing is F, never U. Where the code does otherwise, the doc is an F, even
+   when a comment agrees with it: list the comment among the code that looks wrong (_Report_). Only when
+   other code, a test or a type needs what the doc says is it the code that looks wrong: then the sentence
+   is no F and goes on that list, with both places.
 
    A claim about what a library does: judge the part about this repo's code against the code. The
    library's own behaviour is U, never T or F from memory, even where a comment in our code states
@@ -131,8 +145,9 @@ their lines (`ls`, `find -name`, `wc -l`).
    `waits on node_modules` in its "instead" column. An upstream bug cited by an issue stays U, with
    the issue as evidence: no source reading settles it.
 
-3. **Doc against doc.** For every symbol in an F, run docs-grep with the symbols and check the other
-   docs say the same. A sentence there that is F gets a row that names its doc.
+3. **Doc against doc.** For every symbol in an F, run docs-grep with the symbols and check that the other
+   docs, and the lines of this doc outside the scope, say the same. A sentence there that is F gets a row
+   that names its doc.
 
 ## Before an F
 
@@ -170,7 +185,8 @@ only what is true now, no dated notes, no "previously".
 1. Every F and every U: `no. | line | claim | verdict | evidence | instead` (for a U, nothing or
    `waits on node_modules`).
 2. Everything to delete: `no. | lines | what goes | the rule in the norm | where the fact lives now, with
-   file:line | instead` (a link, or nothing).
+   file:line | instead` (a link, or nothing). "What goes" quotes the first and the last words of the passage and,
+   word for word, every sentence between them that stays.
 3. Everything doubtful: `no. | lines | what | the rule in the norm | where the fact lives, if anywhere |
    why it is not yours to decide | instead` (a link, or nothing).
 4. Five T spread across the doc, one per section where it has five, or all of them if fewer, plus every
@@ -181,9 +197,8 @@ only what is true now, no dated notes, no "previously".
    **minor** when it costs a look at the code.
 
 Numbers run once through the whole report, all docs together: first what is to delete, then every F,
-then everything doubtful and every important R, last every minor R. A U and a T have none. Settle them
-before you write the first file.
+then everything doubtful and every important R, last every minor R. A U and a T have none.
 
-After the tables, list every place where the code or a comment looks wrong, with its `file:line`. Where
-the doc looks right and the code wrong, the sentence goes there and not among the F: the audit changes
-neither. Name any part of a doc you did not get to.
+After the tables, list every place where the code or a comment looks wrong, with its `file:line`. For a
+sentence that step 2 sent here, say that the doc was left as it is. The audit changes no code. Name any part
+of a doc you did not get to.
