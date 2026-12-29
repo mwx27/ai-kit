@@ -1,13 +1,17 @@
 # audit: a project without init
 
-Only the truth of the docs is judged. These replace what `SKILL.md` says:
+The same audit, except for these:
 
-- Docs are the Markdown files `git ls-files -co --exclude-standard ':/*.md'` lists, except changelogs
-  and files no longer on disk.
-- Skip step 1, and propose no deletion in step 2: the project has not adopted the norm. Leave tables 2
-  and 3 out of the report.
-- In step 3 search with `git grep -n --untracked <symbol> -- ':/*.md'`.
-- docs-check does not run, so judge what _What is judged_ leaves to it too: link paths, anchors,
-  backticked paths, `npm run` names. One that points at nothing is an F, unless git ignores the path.
-- End the report with one sentence: `/honest-docs:init` adds a rule on what docs should not hold, and
-  the audit then checks that too.
+- **Docs** are the Markdown files `git ls-files -co --exclude-standard ':/*.md'` lists, except those named
+  `changelog.md` in any case, those under `node_modules/` and those no longer on disk. With `--all`, leave
+  out also what is not a doc about this repo, such as a template, a test fixture or a page the app shows,
+  and name those files in the report.
+- **The norm** is _Don't write_ in `<plugin_root>/templates/docs.md`. A docs rule of the project's own
+  counts too, and wins where the two disagree. Step 1, and what step 2 says of library basics in
+  `_docs/`, cover every doc, wherever it is, except `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, any
+  `README.md`, and everything under `.claude/` and `.github/`.
+- **docs-check** has no config to tell it what is absent on purpose, so check three things before you
+  call its problem an F. A script it calls missing may be in the `package.json` of a package, since it
+  reads only the one in the root. A link that starts with a variable, such as `${CLAUDE_PLUGIN_ROOT}`,
+  may work where the file is used. A line number in a path or link is an F only when that line does not
+  show what the sentence says; otherwise it gets no row.
