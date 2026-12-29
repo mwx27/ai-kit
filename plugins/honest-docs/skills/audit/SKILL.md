@@ -1,7 +1,7 @@
 ---
 name: audit
-description: Audit docs against the code and each other, fix what is false or forbidden, report it.
-argument-hint: '[--report] [--uncommitted | --all | <doc>…]'
+description: Audit docs against the code and each other, report what is false or forbidden, apply what the user picks.
+argument-hint: '[--fix] [--only-deletions] [--uncommitted | --all | <doc>…]'
 disable-model-invocation: true
 ---
 
@@ -13,6 +13,9 @@ Read every file — doc, code, config — with `Read`, never `cat`, `sed`, `head
 where the session allows them. To see the lines around a `git diff` hunk, `Read` with an
 offset and limit. Search with `git grep -n --untracked` — it covers new files and skips
 `node_modules/` and other ignored files — without `-A`, `-B` or `-C`, then `Read` what it finds.
+
+The audit reports first. Without `--fix`, change no file until the user has answered the question what
+to apply.
 
 ## Scope
 
@@ -30,16 +33,27 @@ for `${CLAUDE_SKILL_DIR}`.
   (`git diff HEAD -U0`), a whole file if it is new. A changed line inside a code block, list, table
   or paragraph pulls in the whole block.
 - `--all` — every doc, every line.
-- `--report` — added to any line of this list: change no file, whatever this file or a page it links
-  says. Where it says to delete, replace or fix, write in the table what you would do. What
-  step 1 would delete still gets its verdicts in step 2.
+- `--fix` — added to any line of this list: skip the question what to apply, and apply at once everything
+  the report puts under "To delete" and "False". The questions about the number of docs and about
+  `node_modules` are still asked.
+- `--only-deletions` — added to any line of this list: do step 1 only, without docs-check and without
+  a verdict on anything, and report tables 2 and 3.
 - No argument — the file open in the editor, every line, if the IDE sent its path with the
   prompt and it is a doc. Anything else — no path, a code file, an unknown flag — ask which of
   `<doc>…`, `--uncommitted` and `--all`, and do nothing until answered.
 
-If the project has no `.claude/honest-docs/`, init has not run there: `Read`
-[`without-init.md`](${CLAUDE_SKILL_DIR}/references/without-init.md) now. It changes the scope, the steps
-and the report.
+`docs-check` and `docs-grep` below are `node .claude/honest-docs/scripts/docs-check.mjs` and
+`node .claude/honest-docs/scripts/docs-grep.mjs`; where the project does not have those files, run
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/docs-check.mjs"` and `docs-grep.mjs` from the same folder.
+
+The norm is what the project's `.claude/rules/docs.md`, and its own docs rule if it has one, say not to
+write. Where there is no `.claude/rules/docs.md`, it is _Don't write_ in
+[`docs.md`](${CLAUDE_PLUGIN_ROOT}/templates/docs.md). When you use that one, say once above the tables that
+the deletions follow honest-docs' own docs rule, which `/honest-docs:init` would add to the project.
+
+If the project has neither `.claude/honest-docs.json` nor `.claude/honest-docs/`, init has not run
+there: `Read` [`without-init.md`](${CLAUDE_SKILL_DIR}/references/without-init.md) now. It says which
+files are docs and what the norm covers.
 
 With two docs or more in that scope, `Read` [`many-docs.md`](${CLAUDE_SKILL_DIR}/references/many-docs.md)
 and follow it.
@@ -49,10 +63,10 @@ and follow it.
 A claim is one fact the text states about this repo's code. A line can carry several: a symbol
 named is one claim, each thing said about it another. In a code block, every line that names code
 is a claim. A list that reads as complete claims to be complete. Not judged: what `docs-check`
-already verifies (link paths, anchors, backticked paths, `npm run` names; the full list and its
-blind spots are in [`docs-check.md`](${CLAUDE_PLUGIN_ROOT}/references/docs-check.md)), rationale with no fact
-about the code, facts about services outside the repo that the repo does not state itself (a
-library is not a service: see step 2), history. A `covers:` or `paths:` glob is a claim too:
+verifies and does not report (link paths, anchors, backticked paths, `npm run` names; the full list and
+its blind spots are in [`docs-check.md`](${CLAUDE_PLUGIN_ROOT}/references/docs-check.md)), rationale
+with no fact about the code, facts about services outside the repo that the repo does not state itself
+(a library is not a service: see step 2), history. A `covers:` or `paths:` glob is a claim too:
 `docs-check` only proves a `covers:` glob matches something, and nothing checks `paths:` — judge
 whether each names the code the doc or rule is about. When a rule loads, and why a glob that names
 the wrong code fails silently, is in
@@ -65,24 +79,42 @@ their lines (`ls`, `find -name`, `wc -l`).
 
 ## Order of work, per doc
 
-1. **The norm first, in `_docs/`.** What the project's `.claude/rules/docs.md`, and its own docs
-   rule if it has one, say not to write is the content that goes false first, so it goes whether
-   true or not. Delete at once only what it names as a kind: a prop list, a folder layout, token
-   values, `package.json` scripts, a code block whose lines are copied from a repo file, and a
-   section on where the project stands (`Not implemented yet`, `What's not in scope`, a phased
-   roadmap) unless it names what would change each answer. Replace it with a link to the fact's one
-   home if it has one: `Read` the target first and check it states the fact; if it only points on,
-   link where the fact is; if no file states it, it has no home. A target under `node_modules/` is
-   not opened: the home is the library's name. The same holds for the link in table 3. Anything else
-   the norm would remove — a copy of a fact with another home, library basics, what a component
-   renders beyond the kinds above, what `git log` answers, an empty shell, whatever is re-derivable
-   from the source — is only proposed. It stays in the doc and still gets a verdict in step 2, like
-   any other claim; a proposed deletion that is F is fixed like any F and keeps its row in table 3.
+1. **The norm first, in `_docs/`.** What the norm says not to write goes false first, so it is listed
+   for deletion whether true or not. Sort it into two lists.
+
+   **To delete** — you decide:
+   - what the norm names as a kind: a prop list, a folder layout, token values, `package.json` scripts,
+     a code block whose lines are copied from a repo file, and a section on where the project stands
+     (`Not implemented yet`, `What's not in scope`, a phased roadmap) unless it names what would change
+     each answer;
+   - a copy of a fact whose other home, a doc or a commit message, you have read and which states it;
+   - what one place in the code, a `file:line` you have read, shows in a minute to anyone who opens it.
+
+   A passage that holds a reason, a trap or a warning is not on this list, unless another doc you have
+   read states that reason, trap or warning too. If one sentence of a block holds it, only the rest goes.
+   On neither list: the opening paragraph that says what a feature or module is for, and a flow that takes
+   more than one file to see. The norm asks for both.
+
+   **Doubtful** — the user decides: whatever else the norm would remove. A fact with no other home, one
+   that two places could equally keep, a trap told again only in a code comment, library basics.
+
+   Name what replaces a deleted passage: a link to the fact's one home, if the reader of this doc needs
+   it, otherwise nothing. `Read` the target first and check it states the fact; if it only points on,
+   link where the fact is. A target under `node_modules/` is not opened: the home is the library's name.
+
+   What is to delete gets no verdict in step 2. If you saw that it is false, say so in its row. A
+   doubtful passage may stay, so it does get one, and an F there has a row in table 1 as well.
+
    In `.claude/rules/`, `.claude/skills/`, `CLAUDE.md` and `README.md` a restatement of a doc is by
-   design; judge it like any other claim and check it agrees with the doc.
-2. **Every remaining claim against the code.** Check every item a claim names, not the first
-   few. For a list that reads as complete, find the full set in the code — the array, union,
-   switch, the calls — and compare item by item: a missing item leaves nothing to search for.
+   design: skip this step, judge it like any other claim and check it agrees with the doc.
+2. **Every remaining claim against the code.** Run docs-check once, before the first doc. A problem it
+   reports on a line in scope, a line number in a path included, or in the `covers:` of a doc in scope is
+   an F once you have checked it yourself. An `index`, `init` or `updated` problem gets no row: name it
+   after the tables.
+
+   Check every item a claim names, not the first few. For a list that reads as complete, find the full
+   set in the code — the array, union, switch, the calls — and compare item by item: a missing item
+   leaves nothing to search for.
    Verdict **T** with the `file:line` of every item — for a complete list, of the whole set —
    **F** with the `file:line` that shows what the code does instead, **U** with why the repo
    cannot decide it, **R** when it depends on the reading (_Before an F_). When the repo states a
@@ -94,13 +126,13 @@ their lines (`ls`, `find -name`, `wc -l`).
    library's own behaviour is U, never T or F from memory, even where a comment in our code states
    it; where the doc and that comment disagree, say so in the evidence. In `_docs/`, if the claim
    is neither our workaround for a trap in that library nor the reason a line of ours must stay,
-   it is also a proposed deletion (library basics). If it is one of those, and our code is right
+   it is also a doubtful deletion (library basics). If it is one of those, and our code is right
    only if the library behaves as stated, and the library's source can decide it, write
-   `waits on node_modules` in its action column. An upstream bug cited by an issue stays U, with
+   `waits on node_modules` in its "instead" column. An upstream bug cited by an issue stays U, with
    the issue as evidence: no source reading settles it.
 
-3. **Doc against doc.** For every symbol in a claim you changed, and every symbol in an F, run
-   `node .claude/honest-docs/scripts/docs-grep.mjs <symbol>…` and check the other docs say the same.
+3. **Doc against doc.** For every symbol in an F, run docs-grep with the symbols and check the other
+   docs say the same. A sentence there that is F gets a row under its own doc.
 
 ## Before an F
 
@@ -117,39 +149,36 @@ their lines (`ls`, `find -name`, `wc -l`).
   sentence is not: a count, a value, a name, an "only" or a "never" that the code contradicts as
   written is an F.
 
-## Fixing
-
-- Edit with the `Edit` tool, one change per call — never a script — so each change is visible
-  and logged.
-- An F is replaced by the true sentence. The correction replaces the sentence — no dated notes,
-  no "previously".
-- A T, a U and an R stay as they are.
-- Change docs only. If the code looks wrong and the doc right, say so in the report and leave both.
-- Never touch a `Last Updated` line.
-- When done, `node .claude/honest-docs/scripts/docs-check.mjs` must pass.
-- Then have the sentences you wrote checked by someone who did not write them, as
-  [`check-fixes.md`](${CLAUDE_SKILL_DIR}/references/check-fixes.md) says.
-
 ## Report
 
-In the reply, per doc, five tables. The evidence in each row must let a reviewer check it without
-redoing the search.
+First the full report, per doc, five tables. The evidence in each row must let a reviewer check it
+without redoing the search. "Instead" is the new sentence word for word, as it would stand in the doc:
+only what is true now, no dated notes, no "previously".
 
-1. Every F and every U: `line | claim | verdict | evidence | action`.
-2. Every deletion by the norm: `line | what went | the rule in docs.md | where the fact lives now`
-   (a link, the library's name, or "nowhere — re-derivable from the source").
-3. Every proposed deletion, left in the doc for the user to decide:
-   `lines | what | the rule in docs.md | where the fact lives` (a link checked as step 1 says, the
-   library's name for a library basic, or "nowhere — re-derivable from the source").
-4. Five T spread across the doc, one per section where it has five, or all of them if fewer,
-   plus every T on a list that reads as complete: `line | claim | evidence`.
-5. Every R, left in the doc for the user to decide:
-   `line | sentence | the reading that makes it false, with evidence | the reading that makes it true, with evidence`.
+1. Every F and every U: `no. | line | claim | verdict | evidence | instead` (for a U, nothing or
+   `waits on node_modules`).
+2. Everything to delete: `no. | lines | what goes | the rule in the norm | where the fact lives now, with
+   file:line | instead` (a link, or nothing).
+3. Everything doubtful: `no. | lines | what | the rule in the norm | where the fact lives, if anywhere |
+   why it is not yours to decide | instead` (a link, or nothing).
+4. Five T spread across the doc, one per section where it has five, or all of them if fewer, plus every
+   T on a list that reads as complete: `line | claim | evidence`.
+5. Every R: `no. | line | sentence | the reading that makes it false, with evidence | the reading that
+   makes it true, with evidence | weight | instead`, where "instead" leaves only the true reading. The
+   weight is **important** when code written on the false reading would be wrong or break something,
+   **minor** when it costs a look at the code.
 
-After the tables, list every place where the code or a comment looks wrong and was left as it is,
-with its `file:line`.
+Numbers run once through the whole report, all docs together: first what is to delete, then every F,
+then everything doubtful and every important R, last every minor R. A U and a T have none. Settle them
+before you write the first table.
 
-Name any part of a doc you did not get to.
+After the tables, list every place where the code or a comment looks wrong, with its `file:line`. Where
+the doc looks right and the code wrong, the sentence goes there and not among the F: the audit changes
+neither. Name any part of a doc you did not get to.
 
-Last, after the last doc's tables, if any U waits on `node_modules`, `Read`
-[`node-modules.md`](${CLAUDE_SKILL_DIR}/references/node-modules.md) and carry out its rounds.
+If any U waits on `node_modules`, `Read`
+[`node-modules.md`](${CLAUDE_SKILL_DIR}/references/node-modules.md) now and carry out its rounds.
+
+Then `Read` [`apply.md`](${CLAUDE_SKILL_DIR}/references/apply.md) and follow it: the short report, the
+question what to apply, applying it and suggesting the commits. Where it has the new sentences checked,
+follow [`check-fixes.md`](${CLAUDE_SKILL_DIR}/references/check-fixes.md).

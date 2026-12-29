@@ -6,7 +6,7 @@ Your agent reads the docs. Make sure they're not lying. A plugin that keeps a pr
 - When the agent changes a doc in your docs folder, it adds a `**Last Updated:**` line to it, or updates the one there, with the time the file actually changed. Docs you edit by hand keep their old date. You can [turn this off](#turn-off-the-last-updated-line-optional).
 - When the agent changes code that a doc lists under `covers:`, it tells the agent to re-read that doc ([below](#link-a-doc-to-its-code)).
 
-Whether a sentence is still true is something only a reader can judge: you, or the agent when you run `/honest-docs:audit`. The audit reads docs against the code and fixes what is false; [Commands](#commands) says what else it changes.
+Whether a sentence is still true is something only a reader can judge: you, or the agent when you run `/honest-docs:audit`. The audit reads docs against the code, reports what is false and what should not be there, and applies what you choose ([Commands](#commands)).
 
 The checks are installed into the project and committed with it, so they run for everyone who works on it, at the version in the repo. It needs `node` 18 or later and `git` on the PATH.
 
@@ -73,7 +73,7 @@ Without `covers:`, a doc still gets the other checks, but no reminder when its c
 | --- | --- |
 | `/honest-docs:init` | Installs the checks into the project. |
 | `/honest-docs:upgrade` | Brings the project's checks to the version of the installed plugin. |
-| `/honest-docs:audit` | Checks what the docs claim against the code and against each other, fixes what is false and reports it; a sentence that is true or false depending on how you read it is listed for you to decide. It also deletes what the docs rule says not to keep in docs, such as prop lists and folder layouts, even when it is true. With `--report` it changes nothing. It works before `/honest-docs:init` too: then it judges only whether the docs are true. |
+| `/honest-docs:audit` | Checks what the docs claim against the code and against each other, and looks for what the docs rule says not to keep in docs, such as prop lists and folder layouts, even when it is true. It reports with numbers, changing nothing, then asks what to apply: all, or only chosen numbers. A passage it is not sure can go, and a sentence that is true or false depending on how you read it, are left for you to decide. It suggests the commit message and never commits. `--fix` applies all without asking what to apply; `--only-deletions` looks only for what to delete and does not check what is true. It works before `/honest-docs:init` too. |
 | `node .claude/honest-docs/scripts/docs-check.mjs` | Finds docs that point at files, headings, paths or scripts that no longer exist. |
 | `node .claude/honest-docs/scripts/docs-grep.mjs <symbol>` | Lists every line of the docs and rules that names a symbol. |
 
