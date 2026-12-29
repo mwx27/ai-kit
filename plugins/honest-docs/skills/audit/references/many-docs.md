@@ -4,7 +4,8 @@ Each doc is audited by a subagent of its own, so that one doc's code does not cr
 
 1. List the docs the arguments select. Above 5, ask with `AskUserQuestion` before launching anything:
    give the number of docs, and say that each takes a subagent of its own, in the runs measured about
-   1 million tokens a doc for changed lines only, and 3.6 million for whole docs. Start only on a yes.
+   1 million tokens a doc for the report, and about 1.6 million more a doc to apply
+   everything. Start only on a yes.
    Up to 5, say the number and start.
 2. Launch one general-purpose subagent per doc, at most six at a time, with the prompt below. Replace
    `<skill_dir>` and `<plugin_root>` with their paths.
@@ -35,8 +36,8 @@ The prompt, `<flags>` being `--uncommitted` where the user gave it, otherwise no
 
 ~~~
 Audit <doc> in this repo. Read `<skill_dir>/SKILL.md` in full with Read and carry it out yourself for
-this one doc, as if it had been called with `<doc> <flags>`; with `--uncommitted`, only the doc's changed
-lines, as the file says. In it `${CLAUDE_SKILL_DIR}` stands for `<skill_dir>` and
+this one doc, as if it had been called with `<doc> <flags>`; with `--uncommitted`, only the
+lines the file says that flag covers. In it `${CLAUDE_SKILL_DIR}` stands for `<skill_dir>` and
 `${CLAUDE_PLUGIN_ROOT}` for `<plugin_root>`. Change no file and launch no subagents. Four things differ
 from the file:
 1. Of _Report_, write only the tables, the list of code that looks wrong and the parts you did not get to, with

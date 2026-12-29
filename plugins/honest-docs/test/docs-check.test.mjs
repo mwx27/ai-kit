@@ -994,6 +994,31 @@ test('before init: every doc git lists is checked, from a subfolder, and nothing
   assert.equal(existsSync(path.join(root, '.claude')), false);
 });
 
+test('before init: a symlink to another doc is not read as a second one', (t) => {
+  const broken = 'See [gone](gone.md).\n';
+  const { root } = tmpRepo(t, { '.gitignore': 'private/\n', 'AGENTS.md': broken });
+  writeFiles(root, { 'private/notes.md': broken });
+  try {
+    symlinkSync('AGENTS.md', path.join(root, 'CLAUDE.md'));
+    // Git ignores the file this one points to, so only the symlink's name is in the list.
+    symlinkSync('private/notes.md', path.join(root, 'notes.md'));
+    symlinkSync('nowhere.md', path.join(root, 'dangling.md'));
+  } catch (error) {
+    if (error.code !== 'EPERM') throw error;
+    t.skip(`symlinkSync: ${error.message}`);
+    return;
+  }
+  const run = runPluginScript('docs-check', ['--json'], { cwd: root });
+  assert.equal(run.status, 0, run.stderr);
+  const { files, problems } = JSON.parse(run.stdout);
+  assert.deepEqual(problems.map(({ check, file, message }) => `${check} ${file}  ${message}`), [
+    'links dangling.md  symlink to a file that does not exist',
+    'links AGENTS.md  no such file: gone.md',
+    'links notes.md  no such file: gone.md',
+  ]);
+  assert.equal(files, 2);
+});
+
 test('before init: what honest-docs itself adds is not checked', (t) => {
   const { root } = tmpRepo(t, {
     'CLAUDE.md': '# Fixture\n',

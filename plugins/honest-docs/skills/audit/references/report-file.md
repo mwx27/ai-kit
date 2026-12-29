@@ -10,8 +10,8 @@ goes under "Other docs" in the file of the doc that led to it, with the name of 
    `.report.md` in place of `.md`: `_docs/auth.md` gives `_docs--auth.report.md`.
 3. A report of an earlier audit of the doc is overwritten. Take nothing from it.
 
-The file starts like this, with the output of `date +%F` and `git rev-parse --short HEAD`, and the flags the
-audit was called with, or "every line" when there were none:
+The file starts like this, with the output of `date +%F` and `git rev-parse --short HEAD` ("no commit yet"
+where there is none), and the flags the audit was called with, or "every line" when there were none:
 
 ~~~
 # Audit of _docs/auth.md

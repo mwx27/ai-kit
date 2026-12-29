@@ -14,6 +14,9 @@ where the session allows them. To see the lines around a `git diff` hunk, `Read`
 offset and limit. Search with `git grep -n --untracked` — it covers new files and skips
 `node_modules/` and other ignored files — without `-A`, `-B` or `-C`, then `Read` what it finds.
 
+Run every command from the root of the repo (`git rev-parse --show-toplevel`). Where the session is in a
+subfolder, put `cd <root> &&` in front of each: there `git grep` searches only that folder.
+
 The audit reports first. Without `--fix`, change no file but the report files (_Report_) until the user has
 answered the question what to apply.
 
@@ -32,7 +35,8 @@ for `${CLAUDE_SKILL_DIR}`.
 - `--uncommitted` — every doc that `git diff HEAD --name-only --diff-filter=d` or
   `git ls-files -o --exclude-standard --full-name ':/*.md'` lists; only the changed lines
   (`git diff HEAD -U0`), a whole file if it is new. A changed line inside a code block, list, table
-  or paragraph pulls in the whole block.
+  or paragraph pulls in the whole block. In a repo without commits there is no `HEAD`, and that is every
+  doc, every line.
 - `--all` — every doc, every line.
 - `--fix` — added to any line of this list: skip the question what to apply, and apply at once everything
   the report puts under "To delete" and "False", but only in the docs this list selects. What it found in
