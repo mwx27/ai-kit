@@ -21,8 +21,7 @@ audit was called with, or "every line" when there were none:
 
 Then come the tables and the lists after them, as _Report_ in `SKILL.md` says, with the numbers in. Every row
 is there in full: nothing is shortened, summed up or left out because there is much of it. A table without
-rows is one line that says so. After `--only-deletions` the file holds only tables 2 and 3, and a line saying that
-nobody checked what is true. The file is not changed again, whatever the user then chooses to apply.
+rows is one line that says so. The file is not changed again, whatever the user then chooses to apply.
 
 If the write of a report is refused, put that doc's tables in the conversation, above the short report, and say why
 they are there. If it is the write of the `.gitignore`, write no report at all and do the same for every doc: git
