@@ -2,9 +2,10 @@
 
 ## The short report
 
-It comes last, after the full report, so that it stands right above the question: in the language of the
-conversation, one line per number, in this shape. With several docs, each line starts with the doc. Leave
-out a heading or a count that has nothing under it.
+It comes last, after the files with the full report are written, so that it stands right above the question:
+in the language of the conversation, one line per number, in this shape. When the rows come from more than one
+doc, each line starts with its doc; when more than one file was written, the last line names the folder. Leave
+out a heading, a count or a line with nothing to say.
 
 ~~~
 _docs/auth.md: 4 deletions, 3 false, 2 for you to decide
@@ -19,17 +20,25 @@ For you to decide, not part of "all"
 8  l. 58, delete? · api.md:30 states the same fact, either place fits
 9  l. 70, two readings · "signing out clears the data" → "signing out removes the token, the cache stays"
 
-Minor sentences with two readings: 3 (10-12 in table 5). Not decidable from the repo: 2.
-Code that looks wrong: 1, listed above.
+Minor sentences with two readings: 3 (10-12). Not decidable from the repo: 2.
+Code that looks wrong: config.ts:40, the comment says 30 days.
+Not read to the end: l. 210-260.
+docs-check, not part of the audit: CLAUDE.md does not list _docs/new.md.
+Full report: .claude/honest-docs-audit-reports/_docs--auth.report.md
 ~~~
 
-If nothing has a number, say so and stop.
+If nothing has a number, say so, give the lines that follow the numbers, and stop.
 
 ## The question
 
-With `--fix`, do not ask this: apply all, without a stop.
+With `--fix`, neither ask this nor suggest `git add`: apply all, without a stop.
 
-Otherwise ask one question with `AskUserQuestion`, in the language of the conversation, with the numbers
+If a doc with a number under "To delete" or "False" has changes that are not staged (`git status --short`), suggest
+above the question, with the command, that the user first runs `git add` on it: `git diff` then shows only
+what the audit changed. Never run it yourself. Leave out a doc that has staged changes as well, since the
+command would undo how the user split them.
+
+Then ask one question with `AskUserQuestion`, in the language of the conversation, with the numbers
 of this report in place of the ones here:
 
 "What should I apply?"
@@ -43,9 +52,9 @@ of this report in place of the ones here:
 "All" is what stands under "To delete" and "False". There is nothing to split when only one of the two has
 anything, or when a doc to change already differs from `HEAD` (`git status --short`), since a commit of the
 deletions would take those changes along. Then leave the first answer out, and call the second **All
-(Recommended)** without naming a commit; in the second case its description adds that the docs already
-hold uncommitted changes. In both cases the last sentence of the third answer goes too. When neither has
-anything, ask in one sentence for the numbers to apply.
+(Recommended)**, and name no commit in it or in its description; in the second case its description adds that
+the docs already hold uncommitted changes. In both cases the last sentence of the third answer goes too. When
+neither has anything, ask in one sentence for the numbers to apply.
 
 The user may also type numbers, "all and 8", or "nothing". If they pick the third answer without
 numbers, ask for them. On "nothing", or when they dismiss the question, change no file and close as _The
@@ -85,4 +94,5 @@ which, and offer to check it. After `--fix`, name what is left for the user to d
 Suggest it and never stage or commit. One line, in the style of the titles in `git log --oneline -20`,
 or a Conventional Commit when they show no style. For deletions it names what went and why it could go:
 `docs(auth): drop props, layout and scripts the code already shows`. When a doc already held uncommitted
-changes, say so, and that the message covers only the audit's part.
+changes, say so, and that the message covers only the audit's part. If the user's changes are all staged and the
+audit's are not, add that they can commit their own first and the audit's after.

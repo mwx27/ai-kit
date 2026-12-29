@@ -16,9 +16,13 @@ launch them, settle what crosses docs, report and apply.
    doc has it. For each row of tables 2 and 3 whose fact lives in another doc, check whether that passage
    is listed too. If it is, drop the row of the doc the fact belongs to. Without `--only-deletions`,
    judge what stays there as step 2 says, if it has no verdict yet.
-5. Report as _Report_ in `SKILL.md` says: number the rows of all docs, copy them otherwise as they are,
-   and leave table 4 out and say so. Name every doc whose subagent did not return a report. The rounds
-   about `node_modules`, the short report and the question are yours, once for all docs.
+5. Go on with _Report_ in `SKILL.md`: the rounds about `node_modules`, the numbers, the files, the short
+   report and the question are yours, once for all docs. A doc's file holds what its subagent returned, all its
+   tables and lists, row by row and word for word, but for the numbers and what steps 3 and 4 and the rounds
+   changed. Its "Other docs" list is not copied: a row that step 3 made from it goes into the file of the doc it
+   stands in or, when that doc gets no file in this audit, where `<skill_dir>/references/report-file.md` says. A doc
+   whose subagent did not return a report gets no file: name it above the short report, and say so when a file of an
+   earlier audit of it is still there.
 6. Apply the answer yourself, in all docs.
 
 The prompt, `<flags>` being `--uncommitted` and `--only-deletions` where the user gave them:
@@ -29,8 +33,9 @@ this one doc, as if it had been called with `<doc> <flags>`; with `--uncommitted
 lines, as the file says. In it `${CLAUDE_SKILL_DIR}` stands for `<skill_dir>` and
 `${CLAUDE_PLUGIN_ROOT}` for `<plugin_root>`. Change no file and launch no subagents. Four things differ
 from the file:
-1. Stop after the tables, the list of code that looks wrong and the parts you did not get to. Leave the
-   "no." column empty and do not go on to `apply.md`: the session that launched you does the rest.
+1. Of _Report_, write only the tables, the list of code that looks wrong and the parts you did not get to, with
+   the "no." column empty, and then any `index`, `init` or `updated` problem of docs-check. Its four steps are not yours: no
+   rounds, no numbers, no file, no `apply.md`. The session that launched you does them.
 2. Where step 3 finds a sentence in another doc that is false, list it after your tables under "Other
    docs": doc, line, what it says, what the code says with `file:line`, the sentence instead.
 3. Ask nothing, and open nothing under `node_modules/`: leave the U that wait on it as U, marked as the
@@ -38,4 +43,4 @@ from the file:
 4. Your last message is the whole report, all its tables and lists, and nothing else.
 ~~~
 
-If you cannot launch subagents, audit the docs yourself one at a time and say so in the report.
+If you cannot launch subagents, audit the docs yourself one at a time and say so above the short report.

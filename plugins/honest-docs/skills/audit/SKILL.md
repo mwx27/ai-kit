@@ -14,8 +14,8 @@ where the session allows them. To see the lines around a `git diff` hunk, `Read`
 offset and limit. Search with `git grep -n --untracked` — it covers new files and skips
 `node_modules/` and other ignored files — without `-A`, `-B` or `-C`, then `Read` what it finds.
 
-The audit reports first. Without `--fix`, change no file until the user has answered the question what
-to apply.
+The audit reports first. Without `--fix`, change no file but the report files (_Report_) until the user has
+answered the question what to apply.
 
 ## Scope
 
@@ -48,8 +48,8 @@ for `${CLAUDE_SKILL_DIR}`.
 
 The norm is what the project's `.claude/rules/docs.md`, and its own docs rule if it has one, say not to
 write. Where there is no `.claude/rules/docs.md`, it is _Don't write_ in
-[`docs.md`](${CLAUDE_PLUGIN_ROOT}/templates/docs.md). When you use that one, say once above the tables that
-the deletions follow honest-docs' own docs rule, which `/honest-docs:init` would add to the project.
+[`docs.md`](${CLAUDE_PLUGIN_ROOT}/templates/docs.md). When you use that one, say once above the short report
+that the deletions follow honest-docs' own docs rule, which `/honest-docs:init` would add to the project.
 
 If the project has neither `.claude/honest-docs.json` nor `.claude/honest-docs/`, init has not run
 there: `Read` [`without-init.md`](${CLAUDE_SKILL_DIR}/references/without-init.md) now. It says which
@@ -73,7 +73,7 @@ the wrong code fails silently, is in
 [`instruction-channels.md`](${CLAUDE_PLUGIN_ROOT}/references/instruction-channels.md).
 
 Nothing under `node_modules/` is opened — no `Read`, no `grep` of its contents — until the user
-selects it in a round at the end of _Report_: it is large and costly to read, it changes with every
+selects it in a round, the first step of _Report_: it is large and costly to read, it changes with every
 install, and the norm keeps library basics out of docs. Before that, only list file names and count
 their lines (`ls`, `find -name`, `wc -l`).
 
@@ -110,7 +110,7 @@ their lines (`ls`, `find -name`, `wc -l`).
 2. **Every remaining claim against the code.** Run docs-check once, before the first doc. A problem it
    reports on a line in scope, a line number in a path included, or in the `covers:` of a doc in scope is
    an F once you have checked it yourself. An `index`, `init` or `updated` problem gets no row: name it
-   after the tables.
+   once, at the end of the short report.
 
    Check every item a claim names, not the first few. For a list that reads as complete, find the full
    set in the code — the array, union, switch, the calls — and compare item by item: a missing item
@@ -132,7 +132,7 @@ their lines (`ls`, `find -name`, `wc -l`).
    the issue as evidence: no source reading settles it.
 
 3. **Doc against doc.** For every symbol in an F, run docs-grep with the symbols and check the other
-   docs say the same. A sentence there that is F gets a row under its own doc.
+   docs say the same. A sentence there that is F gets a row that names its doc.
 
 ## Before an F
 
@@ -151,8 +151,20 @@ their lines (`ls`, `find -name`, `wc -l`).
 
 ## Report
 
-First the full report, per doc, five tables. The evidence in each row must let a reviewer check it
-without redoing the search. "Instead" is the new sentence word for word, as it would stand in the doc:
+When every doc is judged:
+
+1. If any U waits on `node_modules`, `Read`
+   [`node-modules.md`](${CLAUDE_SKILL_DIR}/references/node-modules.md) now and carry out its rounds.
+2. Number the rows, as below the tables.
+3. Write the full report to a file per doc: `Read`
+   [`report-file.md`](${CLAUDE_SKILL_DIR}/references/report-file.md) and follow it. The tables do not go into
+   the conversation.
+4. `Read` [`apply.md`](${CLAUDE_SKILL_DIR}/references/apply.md) and follow it: the short report, the question
+   what to apply, applying it and suggesting the commits. Where it has the new sentences checked, follow
+   [`check-fixes.md`](${CLAUDE_SKILL_DIR}/references/check-fixes.md).
+
+The full report has five tables per doc. The evidence in each row must let a reviewer check it without
+redoing the search. "Instead" is the new sentence word for word, as it would stand in the doc:
 only what is true now, no dated notes, no "previously".
 
 1. Every F and every U: `no. | line | claim | verdict | evidence | instead` (for a U, nothing or
@@ -170,15 +182,8 @@ only what is true now, no dated notes, no "previously".
 
 Numbers run once through the whole report, all docs together: first what is to delete, then every F,
 then everything doubtful and every important R, last every minor R. A U and a T have none. Settle them
-before you write the first table.
+before you write the first file.
 
 After the tables, list every place where the code or a comment looks wrong, with its `file:line`. Where
 the doc looks right and the code wrong, the sentence goes there and not among the F: the audit changes
 neither. Name any part of a doc you did not get to.
-
-If any U waits on `node_modules`, `Read`
-[`node-modules.md`](${CLAUDE_SKILL_DIR}/references/node-modules.md) now and carry out its rounds.
-
-Then `Read` [`apply.md`](${CLAUDE_SKILL_DIR}/references/apply.md) and follow it: the short report, the
-question what to apply, applying it and suggesting the commits. Where it has the new sentences checked,
-follow [`check-fixes.md`](${CLAUDE_SKILL_DIR}/references/check-fixes.md).

@@ -45,6 +45,12 @@ export const COPY_DIR = '.claude/honest-docs';
  */
 export const STATE_ROOT = '.claude/honest-docs-state';
 
+/**
+ * Where /honest-docs:audit writes its full reports, one per doc. The audit makes the folder with its
+ * first report, and with a .gitignore of `*`; install only keeps Prettier out of it.
+ */
+export const AUDIT_REPORTS_DIR = '.claude/honest-docs-audit-reports';
+
 /** Whether /honest-docs:init has run in `root`: the config or the copy is there, either one is enough. */
 export const initHasRun = (root) => [CONFIG_FILE, COPY_DIR].some((file) => existsSync(path.join(root, file)));
 

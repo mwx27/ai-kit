@@ -73,7 +73,7 @@ Without `covers:`, a doc still gets the other checks, but no reminder when its c
 | --- | --- |
 | `/honest-docs:init` | Installs the checks into the project. |
 | `/honest-docs:upgrade` | Brings the project's checks to the version of the installed plugin. |
-| `/honest-docs:audit` | Checks what the docs claim against the code and against each other, and looks for what the docs rule says not to keep in docs, such as prop lists and folder layouts, even when it is true. It reports with numbers, changing nothing, then asks what to apply: all, or only chosen numbers. A passage it is not sure can go, and a sentence that is true or false depending on how you read it, are left for you to decide. It suggests the commit message and never commits. `--fix` applies all without asking what to apply; `--only-deletions` looks only for what to delete and does not check what is true. It works before `/honest-docs:init` too. |
+| `/honest-docs:audit` | Checks what the docs claim against the code and against each other, and looks for what the docs rule says not to keep in docs, such as prop lists and folder layouts, even when it is true. It reports with numbers, changing no doc, then asks what to apply: all, or only chosen numbers. The full report, with the evidence for each number, goes to `.claude/honest-docs-audit-reports/`, one file per doc, which git ignores and the next audit of the doc overwrites. A passage it is not sure can go, and a sentence that is true or false depending on how you read it, are left for you to decide. It suggests the commit message and never commits. `--fix` applies all without asking what to apply; `--only-deletions` looks only for what to delete and does not check what is true. It works before `/honest-docs:init` too. |
 | `node .claude/honest-docs/scripts/docs-check.mjs` | Finds docs that point at files, headings, paths or scripts that no longer exist. |
 | `node .claude/honest-docs/scripts/docs-grep.mjs <symbol>` | Lists every line of the docs and rules that names a symbol. |
 
@@ -96,7 +96,7 @@ Add `"lastUpdated": false` to `.claude/honest-docs.json`, then run `/honest-docs
 Disabling or uninstalling the plugin does not stop the checks: they are in the project, and run for everyone who works on it. To take them out, undo [what init wrote](#what-init-writes):
 
 1. In `.claude/settings.json`, delete every hook that runs a script from `.claude/honest-docs/`. Do this first: a hook whose script is gone fails each time it runs.
-2. Delete `.claude/honest-docs/`, `.claude/honest-docs-state/`, `.claude/honest-docs.json` and `.claude/rules/docs.md`. If the config sets `stateDir` or `logDir`, delete what honest-docs wrote there too.
+2. Delete `.claude/honest-docs/`, `.claude/honest-docs-state/`, `.claude/honest-docs-audit-reports/`, `.claude/honest-docs.json` and `.claude/rules/docs.md`. If the config sets `stateDir` or `logDir`, delete what honest-docs wrote there too.
 3. In `CLAUDE.md`, delete the two passages, the line listing the docs rule, and the headings `## honest-docs` and `## Rules` if nothing else is left under them. Delete the entries for the honest-docs folders from `.prettierignore`, and from any other ignore file or lint config they were added to.
 4. Delete the plugin's entry from `enabledPlugins` in `.claude/settings.json`, and commit. If no other project uses the plugin, uninstall it too.
 
