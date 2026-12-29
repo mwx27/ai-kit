@@ -65,9 +65,6 @@ last message_ says.
 
 ## Applying
 
-Unless you have run docs-check yourself in this audit, run it before the first edit, to know what it
-reported then. A subagent's run does not count.
-
 1. Deletions first, in every doc: the chosen numbers from "To delete", and the doubtful ones chosen.
    Run docs-check and repair the links the deletions broke, in whatever doc they are: point each at what
    replaced the passage or, where nothing did, keep its words and drop the link. With `--fix`, change no doc
@@ -93,9 +90,9 @@ and say so. Change docs only, and never a `Last Updated` line.
 
 What was applied, by number, and what was left. Then every change the report did not show, with its doc: a
 sentence corrected after the check, word for word, and each repaired link. Name a doc of which only headings
-are left. What stood under "To delete" and was not chosen, and after `--only-deletions` a doubtful passage
-too, stays in the doc, and nobody checked whether it is true: say which, and offer to check it. After
-`--fix`, name what is left for the user to decide, by number, and offer to apply the numbers they type.
+are left. What stood under "To delete" and was not chosen stays in the doc, and nobody checked whether it
+is true: say which, and offer to check it. After `--fix`, name what is left for the user to decide, by
+number, and offer to apply the numbers they type.
 Begin with the docs outside the audit: say plainly that each needs a fix too, what is wrong there and what
 would stand there instead.
 

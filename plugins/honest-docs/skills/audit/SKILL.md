@@ -1,7 +1,7 @@
 ---
 name: audit
 description: Audit docs against the code and each other, report what is false or forbidden, apply what the user picks.
-argument-hint: '[--fix] [--only-deletions] [--uncommitted | --all | <doc>…]'
+argument-hint: '[--fix] [--uncommitted | --all | <doc>…]'
 disable-model-invocation: true
 ---
 
@@ -38,9 +38,6 @@ for `${CLAUDE_SKILL_DIR}`.
   the report puts under "To delete" and "False", but only in the docs this list selects. What it found in
   another doc keeps its number and is left to the user. The questions about the number of docs and about
   `node_modules` are still asked.
-- `--only-deletions` — added to any line of this list: do step 1 only, without docs-check and without a
-  verdict on anything, and report tables 2 and 3. Leave out the docs that step 1 skips, and name them above
-  the short report.
 - No argument — the file open in the editor, every line, if the IDE sent its path with the
   prompt and it is a doc. Anything else — no path, a code file, an unknown flag — ask which of
   `<doc>…`, `--uncommitted` and `--all`, and do nothing until answered.
@@ -99,11 +96,13 @@ their lines (`ls`, `find -name`, `wc -l`).
 
    A passage that holds a reason, a trap or a warning is not on this list, unless the doc that keeps the
    fact, which you have read, states that reason, trap or warning too. If one sentence of a block holds it,
-   only the rest goes. On neither list: the opening paragraph that says what a feature or module is for, and
-   a flow that takes more than one file to see. The norm asks for both.
+   only the rest goes. On neither list: the opening paragraph that says what a feature or module is for, a
+   flow that takes more than one file to see, and a reason, a trap or a warning that a code comment states too,
+   unless another doc that could keep it also states it. The norm asks for the first two; the third stays
+   without a question.
 
    **Doubtful** — the user decides: whatever else the norm would remove. A fact with no other home, one
-   that two places could equally keep, a trap told again only in a code comment, library basics.
+   that two docs could equally keep, library basics.
 
    Name what replaces a deleted passage: a link to the fact's one home, if the reader of this doc needs
    it, otherwise nothing. `Read` the target first and check it states the fact; if it only points on,
@@ -112,9 +111,9 @@ their lines (`ls`, `find -name`, `wc -l`).
    If nothing but headings would be left of a doc, say so once above the short report. The audit removes no
    file: that, and the doc's line in the index, is for the user.
 
-   What is to delete gets no verdict in step 2. If you saw that it is false, say so in its row and, without
-   `--only-deletions`, take its symbols through step 3 as for an F: the doc that keeps the fact may say the
-   same. A doubtful passage may stay, so it does get one, and an F there has a row in table 1 as well.
+   What is to delete gets no verdict in step 2. If you saw that it is false, say so in its row and take
+   its symbols through step 3 as for an F: the doc that keeps the fact may say the same. A doubtful passage
+   may stay, so it does get one, and an F there has a row in table 1 as well.
 
    In `.claude/rules/`, `.claude/skills/`, `CLAUDE.md` and `README.md` a restatement of a doc is by
    design: skip this step, judge it like any other claim and check it agrees with the doc.
@@ -138,9 +137,9 @@ their lines (`ls`, `find -name`, `wc -l`).
 
    A claim about what a library does: judge the part about this repo's code against the code. The
    library's own behaviour is U, never T or F from memory, even where a comment in our code states
-   it; where the doc and that comment disagree, say so in the evidence. In `_docs/`, if the claim
-   is neither our workaround for a trap in that library nor the reason a line of ours must stay,
-   it is also a doubtful deletion (library basics). If it is one of those, and our code is right
+   it; where the doc and that comment disagree, say so in the evidence. In `_docs/`, if step 1
+   does not keep the claim and it is neither our workaround for a trap in that library nor the reason a line
+   of ours must stay, it is also a doubtful deletion (library basics). If it is one of those, and our code is right
    only if the library behaves as stated, and the library's source can decide it, write
    `waits on node_modules` in its "instead" column. An upstream bug cited by an issue stays U, with
    the issue as evidence: no source reading settles it.

@@ -10,8 +10,8 @@ Each doc is audited by a subagent of its own, so that one doc's code does not cr
    `<skill_dir>` and `<plugin_root>` with their paths.
 3. When all have replied, settle what they list under "Other docs": check it yourself, and give it a row under
    the doc it stands in, in table 1 when it is false and in table 2 when it is a copy to delete, unless that
-   doc's own report already has it there or in a passage to delete. Without `--only-deletions`, run docs-check
-   yourself: a problem that is in no table is named as step 2 of `SKILL.md` says.
+   doc's own report already has it there or in a passage to delete. Run docs-check yourself: a
+   problem that is in no table is named as step 2 of `SKILL.md` says.
 4. See that every fact keeps a home. Two subagents can each list their copy for deletion because the other
    doc has it. Group the rows of tables 2 and 3, of all docs, that state one fact, wherever a passage that
    one row names as the home is itself listed. Where one place in the code shows the fact in a minute, as
@@ -21,8 +21,7 @@ Each doc is audited by a subagent of its own, so that one doc's code does not cr
    included, a reason, a trap or a warning in the group stays in one doc: in the chosen one if it states it,
    otherwise in the one it fits best, quoted in that row as what stays. In every other row of the group the
    chosen passage becomes the home, also in "instead", and a row that was doubtful only because either place
-   fits moves to table 2. Without `--only-deletions`, judge what stays as step 2 says, if it has no verdict
-   yet.
+   fits moves to table 2. Judge what stays as step 2 says, if it has no verdict yet.
 5. Go on with _Report_ in `SKILL.md`: the rounds about `node_modules`, the numbers, the files, the short
    report and the question are yours, once for all docs. A doc's file holds what its subagent returned, all its
    tables and lists, row by row and word for word, but for the numbers and what steps 3 and 4 and the rounds
@@ -32,7 +31,7 @@ Each doc is audited by a subagent of its own, so that one doc's code does not cr
    earlier audit of it is still there.
 6. Apply the answer yourself, in all docs.
 
-The prompt, `<flags>` being `--uncommitted` and `--only-deletions` where the user gave them:
+The prompt, `<flags>` being `--uncommitted` where the user gave it, otherwise nothing:
 
 ~~~
 Audit <doc> in this repo. Read `<skill_dir>/SKILL.md` in full with Read and carry it out yourself for
