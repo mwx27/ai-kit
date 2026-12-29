@@ -1,15 +1,13 @@
 # audit: the full report, in files
 
-One file per doc that was audited, in `.claude/honest-docs-audit-reports/` in the root of the repo, for whoever
-wants the evidence behind a line of the short report. What the user has to decide is in the conversation, not
-here. An F found in a doc that was not audited gets no file of its own, which would replace that doc's last full
-report: its row goes under "Other docs" in the file of the doc that led to it, with the name of its doc.
+One file per doc that was audited, in `.claude/honest-docs-audit-reports/` in the root of the repo. A row
+for a doc that was not audited gets no file of its own, which would replace that doc's last full report: it
+goes under "Other docs" in the file of the doc that led to it, with the name of its doc.
 
 1. If the folder has no `.gitignore` or is not there yet, `Write` its `.gitignore` first, with the single line `*`. It
    keeps the folder, itself included, out of git and out of `git grep`, whatever the project's `.gitignore` says.
 2. `Write` each doc's file. Its name is the doc's path from the root of the repo with every `/` turned into `--`, and
-   `.report.md` in place of `.md`: `_docs/auth.md` gives `_docs--auth.report.md`. A report must not be called
-   `CLAUDE.md`, which Claude Code would load as instructions.
+   `.report.md` in place of `.md`: `_docs/auth.md` gives `_docs--auth.report.md`.
 3. A report of an earlier audit of the doc is overwritten. Take nothing from it.
 
 The file starts like this, with the output of `date +%F` and `git rev-parse --short HEAD`, and the flags the
