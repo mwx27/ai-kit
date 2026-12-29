@@ -6,6 +6,37 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and th
 
 ---
 
+## [0.2.5] — 2026-12-29
+
+Two commands and a flag have new names, and the old ones no longer work: `/honest-docs:update` is now `/honest-docs:upgrade`, `/honest-docs:docs-audit` is `/honest-docs:audit`, and the audit's `--changed` is `--uncommitted`. A project whose checks are still at 0.2.4 may tell you to run `/honest-docs:update`; run `/honest-docs:upgrade`.
+
+Thanks to Martyna Kazimierczuk ([@NolaKa](https://github.com/NolaKa)): an audit that reports before it changes anything, works before init and checks its own fixes comes from her review of 0.2.3.
+
+### Changed
+
+- **The audit reports first and asks what to apply**, instead of changing docs as it goes. It shows a short numbered report, then asks: all, or only chosen numbers. When there are both deletions and fixes, it can stop between them so that each goes into a commit of its own, unless a doc to change already has uncommitted changes. `--fix` applies all without that question, only in the docs you asked it to check.
+- **"All" deletes more than the audit used to delete by itself.** Besides the kinds the docs rule names, such as prop lists, it takes out passages whose fact another doc, a commit message or one place in the code already states. A reason, a trap or a warning stays, unless the doc that keeps the fact states it too. Other passages the rule would remove are left for you to decide.
+
+### Added
+
+- **A full report in a file**, one per doc, in `.claude/honest-docs-audit-reports/`, with the evidence for each number. Git ignores the folder, and the next audit of the doc overwrites its file.
+- **The audit, docs-check and docs-grep work before `/honest-docs:init`.** They find the docs themselves: every Markdown file git does not ignore, except changelogs, what is under `node_modules/`, and a symlink to another of these files. `--all` also leaves out Markdown that is not about the repo, such as templates and test fixtures, and names those files.
+- **Sentences that can be read two ways.** One that is false in one ordinary reading and true in the other is listed with both readings and a sentence that leaves only the true one, for you to decide.
+- **A subagent per doc** when the audit covers two docs or more. Above 5 docs it says how many there are and asks before it starts.
+- **A second check of the audit's own fixes**, by a subagent that did not write them.
+- **The audit suggests the commit message**, in the style of your repo's history. It never commits.
+
+### Fixed
+
+- **Working `run` commands reported as missing scripts:** with a flag before the name (`npm run --silent build`), where the name is now not checked at all, with a colon after it (`npm run build:`), and with a placeholder after a colon (`npm run build:<name>`).
+
+### Known limitations
+
+- Before init, docs-check does not check the heading in a link to a doc that is a symlink to another doc ([`references/docs-check.md`](references/docs-check.md)).
+- Two docs such as `_docs/a--b.md` and `_docs/a/b.md` share one report file, so the report written last replaces the other.
+
+---
+
 ## [0.2.4] — 2026-12-28
 
 After this update docs-check may report problems that were in your docs all along: it now reads links with a title, `[ref]: …` definitions, and script names that mix in capitals or dots, and it no longer takes a `#` line in a code block for a heading. They count as from before the session, so the end-of-turn check does not block on them, unless your own check script runs docs-check itself.
