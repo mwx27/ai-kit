@@ -7,8 +7,9 @@
 //                           the sha256 of each file after \r\n → \n, and the hooks merged into
 //                           settings.json
 //   .claude/settings.json   the copy's hooks, merged (core/settings-merge.mjs)
-//   .prettierignore         `.claude/honest-docs/`, and `.claude/honest-docs-state/` when the state
-//                           or logs are kept there, appended when the file exists and nothing covers them
+//   .prettierignore         `.claude/honest-docs/`, `.claude/honest-docs-state/` when the state or
+//                           logs are kept there, and `.claude/honest-docs-audit-reports/`, which only
+//                           the audit creates; appended when the file exists and nothing covers them
 //   .claude/honest-docs-state/  created with its .gitignore (core/state-dir.mjs), so it is ignored
 //                           from the first run on
 //   the rest                what core/init.mjs plans: the rule, the CLAUDE.md fragments, the Rules
@@ -36,7 +37,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { CONFIG_FILE, COPY_DIR, STATE_ROOT, loadConfig, usesStateRoot } from './config.mjs';
+import { AUDIT_REPORTS_DIR, CONFIG_FILE, COPY_DIR, STATE_ROOT, loadConfig, usesStateRoot } from './config.mjs';
 import { ignoredByGit } from './git-ignored.mjs';
 import { DOCS_RULE, compareSemver, planInit, semver } from './init.mjs';
 import { PLUGIN_ROOT, pluginVersion } from './log.mjs';
@@ -347,8 +348,9 @@ export function planInstall(root, config, { mode, force = false, docsDir }) {
 
   plan.warnings.push(...gitignoreWarnings(root), ...stateWarnings(root, config));
 
-  // .prettierignore: Prettier reads neither the copy's settings nor STATE_ROOT's nested .gitignore.
-  const keepOut = [COPY_DIR, ...(usesStateRoot(config) ? [STATE_ROOT] : [])];
+  // .prettierignore: Prettier reads neither the copy's settings nor the nested .gitignore of
+  // STATE_ROOT and of AUDIT_REPORTS_DIR.
+  const keepOut = [COPY_DIR, ...(usesStateRoot(config) ? [STATE_ROOT] : []), AUDIT_REPORTS_DIR];
   const prettierFile = path.join(root, PRETTIER_IGNORE);
   if (existsSync(prettierFile)) {
     const text = readFileSync(prettierFile, 'utf8');
@@ -357,7 +359,7 @@ export function planInstall(root, config, { mode, force = false, docsDir }) {
     if (missing.length > 0)
       plan.prettier = `${text}${text === '' || text.endsWith('\n') ? '' : '\n'}${missing.map((dir) => `${dir}/\n`).join('')}`;
   } else {
-    plan.nexts.push(`Prettier: add ${keepOut.map((dir) => `${dir}/`).join(' and ')} to your ignore file`);
+    plan.nexts.push(`Prettier: add ${keepOut.map((dir) => `${dir}/`).join(', ')} to your ignore file`);
   }
   plan.nexts.push(`if ESLint or tsc check .claude/, exclude ${COPY_DIR}/ there`);
 

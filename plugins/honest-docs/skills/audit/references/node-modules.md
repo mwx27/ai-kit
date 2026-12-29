@@ -3,8 +3,8 @@
 `SKILL.md` sends you here when a U waits on a library's source. The numbered steps named below are
 steps of `SKILL.md`.
 
-After the last doc's tables, before the short report, list all of them together in
-the report: `doc | line | claim | why our code depends on it | files to read | their lines`, the
+After the last doc is judged, before any row has its number, list all of them together in
+the conversation: `doc | line | claim | why our code depends on it | files to read | their lines`, the
 line counts from `wc -l`, never an estimate. A package's native source — `android/`, `ios/` and
 any other directory of native code (`cpp/`, `apple/`, `common/`) — is never offered in this round,
 whatever its size: the JS read names the native modules a claim depends on. The repo's own
@@ -27,5 +27,6 @@ options are one per platform or directory, labelled `<pkg> android`, `<pkg> ios`
 Each round needs the user's answer; before it nothing under `node_modules/` is opened, after it only
 what the selected options name. After each round, judge again every U that any file read so far
 speaks to, not only those that started the round — except an upstream bug cited by an issue, which
-stays U (step 2). Report every verdict that changed with its `file:line`. A U that became F gets
-the next free number and its new sentence, and step 3 runs for it.
+stays U (step 2). Every verdict that changed goes into the full report with its `file:line`: an F
+or a U in table 1, a T in table 4, an R in table 5. A U that became F gets its new sentence, and step 3 runs
+for it.

@@ -29,6 +29,7 @@ import {
 
 const COPY = '.claude/honest-docs';
 const STATE = '.claude/honest-docs-state';
+const REPORTS = '.claude/honest-docs-audit-reports';
 const SETTINGS = '.claude/settings.json';
 const DATED = '**Last Updated:** 2026-01-15 10:30 CET';
 const GOOD_DOC = `# Doc\n\n${DATED}\n\nText.\n`;
@@ -159,7 +160,7 @@ test('init on a 0.1.x project: copies the files, a manifest whose hashes match, 
   assert.deepEqual(settings.hooks.SessionStart[0], FOREIGN.hooks.SessionStart[0]);
   assert.deepEqual(mergeHooks(FOREIGN, { previous: null, next: copyHooks(), version: PLUGIN_VERSION }).settings, settings);
 
-  assert.equal(read(root, '.prettierignore'), `node_modules\n${COPY}/\n${STATE}/\n`);
+  assert.equal(read(root, '.prettierignore'), `node_modules\n${COPY}/\n${STATE}/\n${REPORTS}/\n`);
   assert.equal(read(root, '.claude/honest-docs.json'), '{ "docsDir": "_docs" }\n');
   assert.match(run.stdout, /^next: format the files written above the way the project formats them: .*\.claude\/settings\.json, \.prettierignore$/m);
   assert.match(run.stdout, /^next: if ESLint or tsc check \.claude\/, exclude \.claude\/honest-docs\/ there$/m);
@@ -445,20 +446,20 @@ test('a diff shows the lines removed and added with context', () => {
 test('.prettierignore: appended once; one with .claude/ untouched; none, not created and a next: line', (t) => {
   const { root } = legacyProject(t, { '.prettierignore': 'node_modules' });
   runInstall(root, 'init');
-  assert.equal(read(root, '.prettierignore'), `node_modules\n${COPY}/\n${STATE}/\n`);
+  assert.equal(read(root, '.prettierignore'), `node_modules\n${COPY}/\n${STATE}/\n${REPORTS}/\n`);
   const second = runInstall(root, 'upgrade');
   assert.doesNotMatch(second.stdout, /prettierignore/);
-  assert.equal(read(root, '.prettierignore'), `node_modules\n${COPY}/\n${STATE}/\n`);
+  assert.equal(read(root, '.prettierignore'), `node_modules\n${COPY}/\n${STATE}/\n${REPORTS}/\n`);
 
-  // One that already covers the copy gets the state folder alone.
+  // One that already covers the copy gets the other two folders.
   const copyOnly = legacyProject(t, { '.prettierignore': `${COPY}/\n` });
   runInstall(copyOnly.root, 'init');
-  assert.equal(read(copyOnly.root, '.prettierignore'), `${COPY}/\n${STATE}/\n`);
+  assert.equal(read(copyOnly.root, '.prettierignore'), `${COPY}/\n${STATE}/\n${REPORTS}/\n`);
 
-  // State and logs moved out of the state folder: only the copy is listed.
+  // State and logs moved out of the state folder: the copy and the audit's reports are listed.
   const moved = legacyProject(t, { '.prettierignore': '', '.claude/honest-docs.json': JSON.stringify({ stateDir: 'tmp/state', logDir: 'tmp/logs' }) });
   runInstall(moved.root, 'init');
-  assert.equal(read(moved.root, '.prettierignore'), `${COPY}/\n`);
+  assert.equal(read(moved.root, '.prettierignore'), `${COPY}/\n${REPORTS}/\n`);
 
   const covered = legacyProject(t, { '.prettierignore': '/.claude/\n' });
   const run = runInstall(covered.root, 'init');
@@ -469,7 +470,25 @@ test('.prettierignore: appended once; one with .claude/ untouched; none, not cre
   rmSync(path.join(none.root, '.prettierignore'));
   const bare = runInstall(none.root, 'init');
   assert.equal(existsSync(path.join(none.root, '.prettierignore')), false);
-  assert.match(bare.stdout, /^next: Prettier: add \.claude\/honest-docs\/ and \.claude\/honest-docs-state\/ to your ignore file$/m);
+  assert.match(bare.stdout, /^next: Prettier: add \.claude\/honest-docs\/, \.claude\/honest-docs-state\/, \.claude\/honest-docs-audit-reports\/ to your ignore file$/m);
+});
+
+test('.prettierignore from before the audit wrote reports: upgrade appends their folder alone', (t) => {
+  const { root } = legacyProject(t);
+  runInstall(root, 'init');
+  writeFileSync(path.join(root, '.prettierignore'), `node_modules\n${COPY}/\n${STATE}/\ndist\n`);
+  commitAll(root);
+  const run = runInstall(root, 'upgrade');
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /^honest-docs-upgrade: wrote \.prettierignore$/m);
+  assert.equal(read(root, '.prettierignore'), `node_modules\n${COPY}/\n${STATE}/\ndist\n${REPORTS}/\n`);
+});
+
+test('install does not create the folder of the audit reports', (t) => {
+  const { root } = legacyProject(t);
+  runInstall(root, 'init');
+  runInstall(root, 'upgrade');
+  assert.equal(existsSync(path.join(root, REPORTS)), false);
 });
 
 // Where the hooks write

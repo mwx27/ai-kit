@@ -6,7 +6,8 @@ repo: otherwise the checks run on this machine only and nobody else gets them. C
 or `.claude/settings.json` only with the user's consent.
 
 honest-docs' own files under `.claude/` are `honest-docs/`, `honest-docs.json`, `rules/docs.md` and
-`settings.json`; `honest-docs-state/` ignores itself and needs no entry.
+`settings.json`; `honest-docs-state/` ignores itself and needs no entry, and so does
+`honest-docs-audit-reports/`.
 
 ## Steps
 
